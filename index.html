@@ -145,7 +145,7 @@ button { font: inherit; color: inherit; }
   font-weight: 600;
   letter-spacing: .09em;
   text-transform: uppercase;
-  text-wrap: balance;
+  white-space: nowrap;
   text-align: center;
   opacity: .78;
   min-height: 1.3em;
@@ -184,8 +184,9 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Settings ---------- */
 dialog {
-  width: min(380px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
+  width: min(380px, calc(100% - 24px));
+  max-width: none; /* the browser's own cap is narrower than this on small phones */
+  max-height: calc(100% - 24px);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 22px;
@@ -197,7 +198,7 @@ dialog {
   user-select: none;
 }
 dialog::backdrop { background: rgba(8, 14, 11, .55); }
-.sheet { display: flex; flex-direction: column; gap: 18px; padding: 18px 18px 20px; }
+.sheet { display: flex; flex-direction: column; gap: 18px; padding: 18px 16px 20px; white-space: nowrap; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sheet-head h2 {
   margin: 0;
@@ -243,7 +244,7 @@ dialog::backdrop { background: rgba(8, 14, 11, .55); }
 
 .stepper { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: var(--panel-sunk); }
 .stepper .step {
-  width: 38px; height: 38px;
+  width: 34px; height: 38px;
   border: 0; border-radius: 10px;
   background: var(--panel);
   font-size: 22px; line-height: 1; font-weight: 500;
@@ -252,8 +253,8 @@ dialog::backdrop { background: rgba(8, 14, 11, .55); }
 .stepper .step:disabled { opacity: .35; cursor: default; }
 /* The value is itself a button: tap it to type an exact number. */
 .stepper .value {
-  min-width: 82px; height: 38px;
-  padding: 0 4px;
+  min-width: 70px; height: 38px;
+  padding: 0 2px;
   border: 0; border-radius: 10px;
   background: transparent;
   font-size: 16px; font-weight: 600;
@@ -279,7 +280,6 @@ dialog::backdrop { background: rgba(8, 14, 11, .55); }
   user-select: text;
 }
 .edit input:focus { outline: 3px solid var(--live); outline-offset: 0; }
-#time-sec { width: 36px; }
 .edit .unit { font-size: 13px; opacity: .75; }
 .edit .ok {
   width: 36px; height: 38px;
@@ -344,6 +344,20 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 .btn.primary:focus-visible,
 .switch[aria-checked="true"]:focus-visible { outline-color: var(--ink); }
 
+/* The narrowest phones: tighten the controls so every row still fits on one line. */
+@media (max-width: 349px) {
+  .face { padding: 10px; }
+  .note { letter-spacing: .05em; }
+  .sheet { padding-left: 12px; padding-right: 12px; }
+  .row { gap: 8px; }
+  .row-label { font-size: 14px; }
+  .row-sub, .status, .pending { font-size: 12px; }
+  .stepper .step { width: 28px; }
+  .stepper .value { min-width: 60px; font-size: 15px; }
+  .seg button { width: 40px; }
+  .btn { font-size: 15px; padding: 0 8px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
@@ -388,8 +402,6 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
           <div class="edit" id="time-edit" hidden>
             <input id="time-min" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="Minutter">
             <span class="unit">min</span>
-            <input id="time-sec" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="done" aria-label="Sekunder">
-            <span class="unit">sek</span>
             <button type="button" class="ok" id="time-ok" aria-label="Bruk tiden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
           </div>
         </div>
@@ -408,7 +420,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
         </div>
       </div>
       <div class="row">
-        <span class="row-label" id="lbl-diag">Diagonale tall<span class="row-sub">Vendt mot hjørnene, med 3 eller 4 spillere</span></span>
+        <span class="row-label" id="lbl-diag">Diagonale tall<span class="row-sub">Mot hjørnene, med 3–4 spillere</span></span>
         <button class="switch" type="button" role="switch" id="diagonal" aria-labelledby="lbl-diag" aria-checked="false"></button>
       </div>
       <div class="row">
@@ -416,13 +428,13 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
         <button class="switch" type="button" role="switch" id="sound" aria-labelledby="lbl-sound" aria-checked="true"></button>
       </div>
       <div class="row">
-        <span class="row-label" id="lbl-fs">Fullskjerm<span class="row-sub" id="fs-sub" hidden>Støttes ikke i denne nettleseren</span></span>
+        <span class="row-label" id="lbl-fs">Fullskjerm<span class="row-sub" id="fs-sub" hidden>Støttes ikke i nettleseren</span></span>
         <button class="switch" type="button" role="switch" id="fullscreen" aria-labelledby="lbl-fs" aria-checked="false"></button>
       </div>
     </div>
 
-    <p class="status" id="awake" data-ok="wait"><i></i><span id="awake-text">Skjermen holdes på når du har trykket på klokka.</span></p>
-    <p class="pending" id="pending" hidden>Antall spillere og tid gjelder fra neste runde.</p>
+    <p class="status" id="awake" data-ok="wait"><i></i><span id="awake-text">Skjermen holdes på etter første trykk</span></p>
+    <p class="pending" id="pending" hidden>Spillere og tid gjelder fra neste runde.</p>
 
     <div class="actions">
       <button class="btn" type="button" id="new-round">Ny runde</button>
@@ -437,9 +449,9 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 
   // ---------- Settings ----------
   // The − and + buttons walk these presets; a typed value can be anything up to the maximum.
-  const TIMES = [30, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200]; // seconds
-  const INCS = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];                                    // seconds
-  const MAX_TIME = 9 * 3600 + 59 * 60 + 59; // 9:59:59, the most the digits have room for
+  const TIMES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((m) => m * 60); // seconds, whole minutes
+  const INCS = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];                               // seconds
+  const MAX_TIME = 599 * 60; // 9:59:00, the most the digits have room for
   const MAX_INC = 600;
   const LOW_MS = 10000;
   const STORE_KEY = 'sjakklokke.settings.v1';
@@ -452,7 +464,8 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 
   function applySaved(s) {
     if ([2, 3, 4].includes(s.players)) settings.players = s.players;
-    if (Number.isInteger(s.time) && s.time >= 1 && s.time <= MAX_TIME) settings.time = s.time;
+    // Older saves could hold seconds; the time is whole minutes now.
+    if (Number.isFinite(s.time) && s.time > 0) settings.time = Math.min(Math.max(1, Math.ceil(s.time / 60)) * 60, MAX_TIME);
     if (Number.isInteger(s.inc) && s.inc >= 0 && s.inc <= MAX_INC) settings.inc = s.inc;
     if (typeof s.diagonal === 'boolean') settings.diagonal = s.diagonal;
     if (typeof s.sound === 'boolean') settings.sound = s.sound;
@@ -675,14 +688,15 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 
       const who = 'Spiller ' + (i + 1);
       let note;
-      if (state === 'out') note = who + ' · tiden er ute';
-      else if (state === 'idle') note = who + ' · trykk for å starte';
-      else if (state === 'held') note = 'Pause · trykk for å fortsette';
+      // Kept short: each of these must fit on one line in a quarter-screen field.
+      if (state === 'out') note = 'Tiden er ute';
+      else if (state === 'idle') note = 'Trykk for å starte';
+      else if (state === 'held') note = 'Trykk for å fortsette';
       else note = game.moves[i] > 0 ? who + ' · ' + game.moves[i] + ' trekk' : who;
       if (force || note !== z.noteText) {
         z.noteText = note;
         z.note.textContent = note;
-        z.el.setAttribute('aria-label', note + ', ' + text);
+        z.el.setAttribute('aria-label', who + ', ' + note + ', ' + text);
       }
     }
   }
@@ -738,13 +752,13 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     const text = document.getElementById('awake-text');
     if (mode === 'native' || mode === 'video') {
       el.dataset.ok = 'yes';
-      text.textContent = 'Skjermen holdes på så lenge klokka er åpen.';
+      text.textContent = 'Skjermen holdes på';
     } else if (mode === 'none') {
       el.dataset.ok = 'no';
-      text.textContent = 'Klarte ikke å holde skjermen på her. Skru av automatisk skjermlås på telefonen mens dere spiller.';
+      text.textContent = 'Holdes ikke på her. Slå av skjermlåsen.';
     } else {
       el.dataset.ok = 'wait';
-      text.textContent = 'Skjermen holdes på når du har trykket på klokka.';
+      text.textContent = 'Skjermen holdes på etter første trykk';
     }
   }
 
@@ -844,19 +858,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   const $ = (id) => document.getElementById(id);
   let armTimer = 0;
 
-  function timeLabel(sec) {
-    if (sec < 60) return sec + ' sek';
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
-    if (s) {
-      const ss = String(s).padStart(2, '0');
-      return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss + ' min';
-    }
-    if (h && m) return h + ' t ' + m + ' min';
-    if (h) return h + (h === 1 ? ' time' : ' timer');
-    return m + ' min';
-  }
+  const timeLabel = (sec) => Math.round(sec / 60) + ' min';
 
   function drawMenu() {
     for (const n of [2, 3, 4]) $('players-' + n).setAttribute('aria-pressed', String(settings.players === n));
@@ -927,17 +929,11 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   const digits = (el) => el.value.replace(/\D/g, '');
   const editors = {
     time: {
-      inputs: [$('time-min'), $('time-sec')],
-      fill() {
-        this.inputs[0].value = String(Math.floor(settings.time / 60));
-        this.inputs[1].value = String(settings.time % 60).padStart(2, '0');
-      },
+      inputs: [$('time-min')],
+      fill() { this.inputs[0].value = String(Math.round(settings.time / 60)); },
       read() {
-        const m = digits(this.inputs[0]);
-        const s = digits(this.inputs[1]);
-        if (m === '' && s === '') return null;
-        const total = Number(m || 0) * 60 + Number(s || 0);
-        return total < 1 ? null : Math.min(total, MAX_TIME);
+        const m = Number(digits(this.inputs[0]) || 0);
+        return m < 1 ? null : Math.min(m * 60, MAX_TIME);
       }
     },
     inc: {
@@ -1031,7 +1027,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     const inProgress = game.status === 'running' || game.status === 'paused';
     if (inProgress && !b.classList.contains('armed')) {
       b.classList.add('armed');
-      b.textContent = 'Trykk igjen for å nullstille';
+      b.textContent = 'Trykk igjen';
       armTimer = setTimeout(disarm, 3500);
       return;
     }
