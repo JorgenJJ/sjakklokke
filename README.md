@@ -7,7 +7,7 @@ En minimalistisk sjakklokke for 2 til 4 spillere, laget for å ligge på bordet 
 - Ett felt per spiller. Trykk på ditt eget felt for å sende turen videre.
 - Knappen i midten setter klokka på pause og åpner innstillingene: antall spillere, tid per spiller, tillegg per trekk, diagonale tall, lyd og fullskjerm.
 - Skjermen holdes våken så lenge siden er åpen.
-- På iPhone: velg «Legg til på Hjem-skjerm» i Safari for å få klokka i fullskjerm uten nettleserlinjer.
+- Kan installeres som app. Første gang siden åpnes, tilbyr den installering; på iPhone gjøres det med «Legg til på Hjem-skjerm» fra Del-menyen.
 
 ## Drift
 

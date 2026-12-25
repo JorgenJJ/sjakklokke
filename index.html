@@ -200,7 +200,7 @@ dialog {
 dialog::backdrop { background: rgba(8, 14, 11, .55); }
 .sheet { display: flex; flex-direction: column; gap: 18px; padding: 18px 16px 20px; white-space: nowrap; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sheet-head h2 {
+.sheet h2 {
   margin: 0;
   font-family: var(--font-display);
   font-weight: 800;
@@ -344,6 +344,12 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 .btn.primary:focus-visible,
 .switch[aria-checked="true"]:focus-visible { outline-color: var(--ink); }
 
+/* ---------- Offer to install ---------- */
+.install-icon { width: 64px; height: 64px; border-radius: 15px; }
+.install-icon[hidden] { display: none; }
+.install-lines { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 14px; line-height: 1.4; }
+.btn[hidden] { display: none; }
+
 /* The narrowest phones: tighten the controls so every row still fits on one line. */
 @media (max-width: 349px) {
   .face { padding: 10px; }
@@ -443,6 +449,18 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   </div>
 </dialog>
 
+<dialog id="install" aria-labelledby="install-title">
+  <div class="sheet">
+    <img class="install-icon" id="install-icon" alt="" hidden>
+    <h2 id="install-title">Installer klokka</h2>
+    <p class="install-lines" id="install-lines"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="install-later">Ikke nå</button>
+      <button class="btn primary" type="button" id="install-go">Installer</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
 (() => {
   'use strict';
@@ -530,7 +548,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   }
 
   function tapZone(i) {
-    if (menu.open) return;
+    if (menu.open || $('install').open) return;
     if (game.status === 'idle') {
       game.active = i;
       run();
@@ -1052,6 +1070,60 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     drawMenu();
     keepAwake(false);
   }
+
+  // ---------- Offer to install, once ----------
+  // Only where the page is served with a web app manifest and is its own
+  // window. Browsers that can install on request (Chrome, Edge) announce it
+  // with beforeinstallprompt; on iPhone and iPad the person has to do it from
+  // the share sheet, so there the dialog says how.
+  (() => {
+    const KEY = 'sjakklokke.install.v1';
+    const dlg = $('install');
+    const hosted = !!document.querySelector('link[rel="manifest"]') && window.top === window.self;
+    const installed = navigator.standalone === true ||
+      matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+    let seen = true; // if we cannot remember having asked, do not ask at all
+    try { seen = localStorage.getItem(KEY) === 'seen'; } catch (e) { /* storage unavailable */ }
+    if (!hosted || installed || seen) return;
+
+    let deferred = null;
+    function offer(lines) {
+      if (dlg.open || menu.open || !game || game.status !== 'idle') return;
+      try { localStorage.setItem(KEY, 'seen'); } catch (e) { return; }
+      const icon = document.querySelector('link[rel="apple-touch-icon"]');
+      if (icon) { $('install-icon').src = icon.href; $('install-icon').hidden = false; }
+      const box = $('install-lines');
+      box.textContent = '';
+      for (const line of lines) {
+        const row = document.createElement('span');
+        row.textContent = line;
+        box.append(row);
+      }
+      $('install-go').hidden = !deferred;
+      $('install-later').textContent = deferred ? 'Ikke nå' : 'OK';
+      $('install-later').classList.toggle('primary', !deferred);
+      dlg.showModal();
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferred = e;
+      offer(['Åpnes i fullskjerm fra hjem-skjermen']);
+    });
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) setTimeout(() => offer(['1. Trykk på Del-knappen', '2. Velg «Legg til på Hjem-skjerm»']), 600);
+
+    $('install-later').addEventListener('click', () => dlg.close());
+    $('install-go').addEventListener('click', async () => {
+      const ask = deferred;
+      deferred = null;
+      dlg.close();
+      if (!ask) return;
+      try { ask.prompt(); await ask.userChoice; } catch (e) { /* dismissed */ }
+    });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  })();
 
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) {
