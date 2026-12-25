@@ -427,7 +427,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       </div>
       <div class="row">
         <span class="row-label" id="lbl-diag">Diagonale tall<span class="row-sub">Mot hjørnene, med 3–4 spillere</span></span>
-        <button class="switch" type="button" role="switch" id="diagonal" aria-labelledby="lbl-diag" aria-checked="false"></button>
+        <button class="switch" type="button" role="switch" id="diagonal" aria-labelledby="lbl-diag" aria-checked="true"></button>
       </div>
       <div class="row">
         <span class="row-label" id="lbl-sound">Lyd og vibrasjon</span>
@@ -474,7 +474,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   const LOW_MS = 10000;
   const STORE_KEY = 'sjakklokke.settings.v1';
 
-  const settings = { players: 2, time: 300, inc: 0, diagonal: false, sound: true, fullscreen: true };
+  const settings = { players: 2, time: 300, inc: 0, diagonal: true, sound: true, fullscreen: true };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (saved && typeof saved === 'object') applySaved(saved);
