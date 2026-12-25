@@ -242,20 +242,53 @@ dialog::backdrop { background: rgba(8, 14, 11, .55); }
 .seg button[aria-pressed="true"] { background: var(--live); color: var(--live-ink); }
 
 .stepper { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: var(--panel-sunk); }
-.stepper button {
+.stepper .step {
   width: 38px; height: 38px;
   border: 0; border-radius: 10px;
   background: var(--panel);
   font-size: 22px; line-height: 1; font-weight: 500;
   cursor: pointer;
 }
-.stepper button:disabled { opacity: .35; cursor: default; }
-.stepper output {
-  min-width: 82px;
-  text-align: center;
+.stepper .step:disabled { opacity: .35; cursor: default; }
+/* The value is itself a button: tap it to type an exact number. */
+.stepper .value {
+  min-width: 82px; height: 38px;
+  padding: 0 4px;
+  border: 0; border-radius: 10px;
+  background: transparent;
   font-size: 16px; font-weight: 600;
   font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+  cursor: text;
 }
+.stepper.editing .step, .stepper.editing .value { display: none; }
+.edit { display: flex; align-items: center; gap: 4px; }
+.edit[hidden] { display: none; }
+.edit input {
+  width: 44px; height: 38px;
+  padding: 0;
+  border: 0; border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit; font-size: 16px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.edit input:focus { outline: 3px solid var(--live); outline-offset: 0; }
+#time-sec { width: 36px; }
+.edit .unit { font-size: 13px; opacity: .75; }
+.edit .ok {
+  width: 36px; height: 38px;
+  border: 0; border-radius: 10px;
+  background: var(--live); color: var(--live-ink);
+  display: grid; place-items: center;
+  cursor: pointer;
+}
+.edit .ok svg { width: 18px; height: 18px; }
 
 .switch {
   position: relative;
@@ -348,18 +381,30 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       </div>
       <div class="row">
         <span class="row-label" id="lbl-time">Tid per spiller</span>
-        <div class="stepper" role="group" aria-labelledby="lbl-time">
-          <button type="button" id="time-less" aria-label="Kortere tid">−</button>
-          <output id="time-value" aria-live="polite">5 min</output>
-          <button type="button" id="time-more" aria-label="Lengre tid">+</button>
+        <div class="stepper" id="time-stepper" role="group" aria-labelledby="lbl-time">
+          <button type="button" class="step" id="time-less" aria-label="Kortere tid">−</button>
+          <button type="button" class="value" id="time-value">5 min</button>
+          <button type="button" class="step" id="time-more" aria-label="Lengre tid">+</button>
+          <div class="edit" id="time-edit" hidden>
+            <input id="time-min" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="Minutter">
+            <span class="unit">min</span>
+            <input id="time-sec" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="done" aria-label="Sekunder">
+            <span class="unit">sek</span>
+            <button type="button" class="ok" id="time-ok" aria-label="Bruk tiden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+          </div>
         </div>
       </div>
       <div class="row">
         <span class="row-label" id="lbl-inc">Tillegg per trekk</span>
-        <div class="stepper" role="group" aria-labelledby="lbl-inc">
-          <button type="button" id="inc-less" aria-label="Mindre tillegg">−</button>
-          <output id="inc-value" aria-live="polite">Ingen</output>
-          <button type="button" id="inc-more" aria-label="Større tillegg">+</button>
+        <div class="stepper" id="inc-stepper" role="group" aria-labelledby="lbl-inc">
+          <button type="button" class="step" id="inc-less" aria-label="Mindre tillegg">−</button>
+          <button type="button" class="value" id="inc-value">Ingen</button>
+          <button type="button" class="step" id="inc-more" aria-label="Større tillegg">+</button>
+          <div class="edit" id="inc-edit" hidden>
+            <input id="inc-sec" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="Sekunder tillegg per trekk">
+            <span class="unit">sek</span>
+            <button type="button" class="ok" id="inc-ok" aria-label="Bruk tillegget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+          </div>
         </div>
       </div>
       <div class="row">
@@ -391,8 +436,11 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   'use strict';
 
   // ---------- Settings ----------
+  // The − and + buttons walk these presets; a typed value can be anything up to the maximum.
   const TIMES = [30, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200]; // seconds
   const INCS = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];                                    // seconds
+  const MAX_TIME = 9 * 3600 + 59 * 60 + 59; // 9:59:59, the most the digits have room for
+  const MAX_INC = 600;
   const LOW_MS = 10000;
   const STORE_KEY = 'sjakklokke.settings.v1';
 
@@ -404,8 +452,8 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 
   function applySaved(s) {
     if ([2, 3, 4].includes(s.players)) settings.players = s.players;
-    if (TIMES.includes(s.time)) settings.time = s.time;
-    if (INCS.includes(s.inc)) settings.inc = s.inc;
+    if (Number.isInteger(s.time) && s.time >= 1 && s.time <= MAX_TIME) settings.time = s.time;
+    if (Number.isInteger(s.inc) && s.inc >= 0 && s.inc <= MAX_INC) settings.inc = s.inc;
     if (typeof s.diagonal === 'boolean') settings.diagonal = s.diagonal;
     if (typeof s.sound === 'boolean') settings.sound = s.sound;
     if (typeof s.fullscreen === 'boolean') settings.fullscreen = s.fullscreen;
@@ -799,7 +847,12 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   function timeLabel(sec) {
     if (sec < 60) return sec + ' sek';
     const h = Math.floor(sec / 3600);
-    const m = Math.round((sec % 3600) / 60);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (s) {
+      const ss = String(s).padStart(2, '0');
+      return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss + ' min';
+    }
     if (h && m) return h + ' t ' + m + ' min';
     if (h) return h + (h === 1 ? ' time' : ' timer');
     return m + ' min';
@@ -807,14 +860,16 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 
   function drawMenu() {
     for (const n of [2, 3, 4]) $('players-' + n).setAttribute('aria-pressed', String(settings.players === n));
-    const ti = TIMES.indexOf(settings.time);
-    $('time-value').textContent = timeLabel(settings.time);
-    $('time-less').disabled = ti <= 0;
-    $('time-more').disabled = ti >= TIMES.length - 1;
-    const ii = INCS.indexOf(settings.inc);
-    $('inc-value').textContent = settings.inc ? '+' + settings.inc + ' sek' : 'Ingen';
-    $('inc-less').disabled = ii <= 0;
-    $('inc-more').disabled = ii >= INCS.length - 1;
+    const tl = timeLabel(settings.time);
+    $('time-value').textContent = tl;
+    $('time-value').setAttribute('aria-label', tl + '. Trykk for å skrive eksakt tid');
+    $('time-less').disabled = settings.time <= TIMES[0];
+    $('time-more').disabled = settings.time >= TIMES[TIMES.length - 1];
+    const il = settings.inc ? '+' + settings.inc + ' sek' : 'Ingen';
+    $('inc-value').textContent = il;
+    $('inc-value').setAttribute('aria-label', il + '. Trykk for å skrive eksakt tillegg');
+    $('inc-less').disabled = settings.inc <= INCS[0];
+    $('inc-more').disabled = settings.inc >= INCS[INCS.length - 1];
     $('diagonal').setAttribute('aria-checked', String(settings.diagonal));
     $('sound').setAttribute('aria-checked', String(settings.sound));
     $('fullscreen').setAttribute('aria-checked', String(!!fsElement()));
@@ -840,11 +895,13 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 
   function openMenu() {
     pause();
+    endEdit(false);
     disarm();
     drawMenu();
     if (!menu.open) menu.showModal();
   }
   function closeMenu() {
+    endEdit(true);
     if (menu.open) menu.close();
   }
 
@@ -852,17 +909,101 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   $('menu-close').addEventListener('click', closeMenu);
   $('menu-done').addEventListener('click', closeMenu);
   menu.addEventListener('click', (e) => { if (e.target === menu) closeMenu(); });
-  menu.addEventListener('close', disarm);
+  menu.addEventListener('close', () => { endEdit(true); disarm(); });
 
   for (const n of [2, 3, 4]) {
     $('players-' + n).addEventListener('click', () => { settings.players = n; settingsChanged(); });
   }
+  // From any value, typed or preset, step to the nearest preset in that direction.
   const stepList = (list, key, dir) => {
-    const i = list.indexOf(settings[key]) + dir;
-    if (i < 0 || i >= list.length) return;
-    settings[key] = list[i];
+    const cur = settings[key];
+    const next = dir > 0 ? list.find((v) => v > cur) : [...list].reverse().find((v) => v < cur);
+    if (next === undefined) return;
+    settings[key] = next;
     settingsChanged();
   };
+
+  // ---------- Typing an exact time or increment ----------
+  const digits = (el) => el.value.replace(/\D/g, '');
+  const editors = {
+    time: {
+      inputs: [$('time-min'), $('time-sec')],
+      fill() {
+        this.inputs[0].value = String(Math.floor(settings.time / 60));
+        this.inputs[1].value = String(settings.time % 60).padStart(2, '0');
+      },
+      read() {
+        const m = digits(this.inputs[0]);
+        const s = digits(this.inputs[1]);
+        if (m === '' && s === '') return null;
+        const total = Number(m || 0) * 60 + Number(s || 0);
+        return total < 1 ? null : Math.min(total, MAX_TIME);
+      }
+    },
+    inc: {
+      inputs: [$('inc-sec')],
+      fill() { this.inputs[0].value = String(settings.inc); },
+      read() {
+        const s = digits(this.inputs[0]);
+        return s === '' ? null : Math.min(Number(s), MAX_INC);
+      }
+    }
+  };
+  let editing = null;
+
+  function beginEdit(key) {
+    if (editing) endEdit(true);
+    const ed = editors[key];
+    ed.fill();
+    $(key + '-stepper').classList.add('editing');
+    $(key + '-edit').hidden = false;
+    editing = key;
+    ed.inputs[0].focus();
+    ed.inputs[0].select();
+  }
+
+  // commit: take the typed value if it is a usable number, otherwise keep the old one.
+  function endEdit(commit, refocus) {
+    if (!editing) return;
+    const key = editing;
+    editing = null;
+    const value = commit ? editors[key].read() : null;
+    $(key + '-stepper').classList.remove('editing');
+    $(key + '-edit').hidden = true;
+    if (value !== null && value !== settings[key]) {
+      settings[key] = value;
+      settingsChanged();
+    } else {
+      drawMenu();
+    }
+    if (refocus) $(key + '-value').focus();
+  }
+
+  for (const key of ['time', 'inc']) {
+    const box = $(key + '-edit');
+    $(key + '-value').addEventListener('click', () => beginEdit(key));
+    // Keep focus in the field while the tick is pressed, so the tap lands on the tick and nothing else.
+    $(key + '-ok').addEventListener('mousedown', (e) => e.preventDefault());
+    $(key + '-ok').addEventListener('click', () => endEdit(true, true));
+    box.addEventListener('input', (e) => {
+      const clean = digits(e.target);
+      if (clean !== e.target.value) e.target.value = clean;
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); endEdit(true, true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endEdit(false, true); }
+    });
+    // Leaving the fields any other way (tapping elsewhere, the keyboard's Done) also applies the value.
+    box.addEventListener('focusout', () => {
+      setTimeout(() => {
+        if (editing === key && !box.contains(document.activeElement)) endEdit(true);
+      }, 0);
+    });
+  }
+  // Escape while typing backs out of the field, not out of the whole menu.
+  menu.addEventListener('cancel', (e) => {
+    if (editing) { e.preventDefault(); endEdit(false, true); }
+  });
   $('time-less').addEventListener('click', () => stepList(TIMES, 'time', -1));
   $('time-more').addEventListener('click', () => stepList(TIMES, 'time', 1));
   $('inc-less').addEventListener('click', () => stepList(INCS, 'inc', -1));
