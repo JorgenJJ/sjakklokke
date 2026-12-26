@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Sjakklokke",
   "short_name": "Sjakklokke",
-  "description": "Sjakklokke for 2 til 4 spillere.",
+  "description": "Sjakklokke for 2 til 8 spillere.",
   "lang": "nb",
   "start_url": "/",
   "scope": "/",

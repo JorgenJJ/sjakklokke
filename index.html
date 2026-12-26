@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Sjakklokke</title>
-<meta name="description" content="Sjakklokke for 2 til 4 spillere. Fyller hele skjermen og holder telefonen våken.">
+<meta name="description" content="Sjakklokke for 2 til 8 spillere. Fyller hele skjermen og holder telefonen våken.">
 <meta name="theme-color" content="#E7E6DA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1411" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -106,8 +106,32 @@ button { font: inherit; color: inherit; }
   grid-template-rows: 1fr 1fr;
 }
 .clock[data-players="2"] { grid-template-areas: "p2 p2" "p1 p1"; }
-.clock[data-players="3"] { grid-template-areas: "p2 p3" "p1 p1"; }
 .clock[data-players="4"] { grid-template-areas: "p2 p3" "p1 p4"; }
+
+/* Any other number of players: slices that meet in the middle. Each field covers
+   the whole screen and is cut to its slice; the script places the digits. */
+.clock[data-layout="pie"] { display: block; background: var(--board); }
+.clock[data-layout="pie"] .zone { position: absolute; inset: 0; width: 100%; height: 100%; }
+.clock[data-layout="pie"] .face {
+  position: absolute;
+  width: auto; height: auto;
+  padding: 0;
+  gap: 4px;
+  container-type: normal;
+}
+.clock[data-layout="pie"] .time { line-height: .8; }
+.clock[data-layout="pie"] .note { font-size: 11px; line-height: 15px; min-height: 0; letter-spacing: .09em; }
+.clock[data-layout="pie"][data-notes="off"] .note { display: none; }
+.clock[data-layout="pie"] .zone[data-state="held"] {
+  box-shadow: none;
+  background: #C9D2C5;
+  background: color-mix(in srgb, var(--live) 24%, var(--board));
+}
+.clock[data-layout="pie"] .zone:focus-visible { outline: none; }
+.clock[data-layout="pie"] .zone:focus-visible .time { text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .08em; }
+.rays { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rays[hidden] { display: none; }
+.rays line { stroke: var(--line); stroke-width: 1; }
 
 .zone {
   appearance: none;
@@ -247,14 +271,15 @@ dialog::backdrop { background: rgba(8, 14, 11, .55); }
 .row-sub { display: block; font-size: 13px; font-weight: 400; opacity: .7; margin-top: 2px; }
 
 .seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--panel-sunk); }
-.seg button {
+.seg .pick {
   width: 46px; height: 38px;
   border: 0; border-radius: 10px;
   background: transparent;
   font-family: var(--font-display); font-weight: 800; font-size: 22px;
   cursor: pointer;
 }
-.seg button[aria-pressed="true"] { background: var(--live); color: var(--live-ink); }
+.seg .pick[aria-pressed="true"] { background: var(--live); color: var(--live-ink); }
+.seg.editing .pick { display: none; }
 
 .stepper { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: var(--panel-sunk); }
 .stepper .step {
@@ -354,7 +379,7 @@ dialog::backdrop { background: rgba(8, 14, 11, .55); }
 .btn.primary { background: var(--live); color: var(--live-ink); border-color: transparent; }
 .btn.armed { background: var(--flag); color: var(--flag-ink); border-color: transparent; }
 dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2px; }
-.seg button[aria-pressed="true"]:focus-visible,
+.seg .pick[aria-pressed="true"]:focus-visible,
 .btn.primary:focus-visible,
 .switch[aria-checked="true"]:focus-visible { outline-color: var(--ink); }
 
@@ -374,7 +399,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   .row-sub, .status, .pending { font-size: 12px; }
   .stepper .step { width: 28px; }
   .stepper .value { min-width: 60px; font-size: 15px; }
-  .seg button { width: 40px; }
+  .seg .pick { width: 40px; }
   .btn { font-size: 15px; padding: 0 8px; }
 }
 
@@ -386,6 +411,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 <body>
 
 <main class="clock" id="clock" data-players="2"></main>
+<svg class="rays" id="rays" aria-hidden="true" hidden></svg>
 
 <button class="knob" id="knob" type="button" aria-label="Pause og innstillinger">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -407,10 +433,16 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     <div class="rows">
       <div class="row">
         <span class="row-label" id="lbl-players">Spillere</span>
-        <div class="seg" role="group" aria-labelledby="lbl-players">
-          <button type="button" id="players-2" data-players="2">2</button>
-          <button type="button" id="players-3" data-players="3">3</button>
-          <button type="button" id="players-4" data-players="4">4</button>
+        <div class="seg" id="players-stepper" role="group" aria-labelledby="lbl-players">
+          <button type="button" class="pick" id="players-2">2</button>
+          <button type="button" class="pick" id="players-3">3</button>
+          <button type="button" class="pick" id="players-4">4</button>
+          <button type="button" class="pick" id="players-value">N</button>
+          <div class="edit" id="players-edit" hidden>
+            <input id="players-n" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="done" aria-label="Antall spillere">
+            <span class="unit" id="players-max"></span>
+            <button type="button" class="ok" id="players-ok" aria-label="Bruk antallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+          </div>
         </div>
       </div>
       <div class="row">
@@ -440,7 +472,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
         </div>
       </div>
       <div class="row">
-        <span class="row-label" id="lbl-diag">Diagonale tall<span class="row-sub">Mot hjørnene, med 3–4 spillere</span></span>
+        <span class="row-label" id="lbl-diag">Diagonale tall<span class="row-sub">Mot hjørnene, med 4 spillere</span></span>
         <button class="switch" type="button" role="switch" id="diagonal" aria-labelledby="lbl-diag" aria-checked="true"></button>
       </div>
       <div class="row">
@@ -479,6 +511,11 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 (() => {
   'use strict';
 
+  // ---------- Config ----------
+  const CONFIG = {
+    maxPlayers: 8 // the most players that can be typed in under "N"
+  };
+
   // ---------- Settings ----------
   // The − and + buttons walk these presets; a typed value can be anything up to the maximum.
   const TIMES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((m) => m * 60); // seconds, whole minutes
@@ -495,7 +532,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   } catch (e) { /* storage may be unavailable */ }
 
   function applySaved(s) {
-    if ([2, 3, 4].includes(s.players)) settings.players = s.players;
+    if (Number.isInteger(s.players) && s.players >= 2 && s.players <= CONFIG.maxPlayers) settings.players = s.players;
     // Older saves could hold seconds; the time is whole minutes now.
     if (Number.isFinite(s.time) && s.time > 0) settings.time = Math.min(Math.max(1, Math.ceil(s.time / 60)) * 60, MAX_TIME);
     if (Number.isInteger(s.inc) && s.inc >= 0 && s.inc <= MAX_INC) settings.inc = s.inc;
@@ -630,17 +667,22 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   let zones = [];
 
   function buildZones() {
+    // 2 and 4 players keep their fixed halves and quarters; any other number is a pie.
+    const grid = game.n === 2 || game.n === 4;
     clock.dataset.players = String(game.n);
+    clock.dataset.layout = grid ? 'grid' : 'pie';
     clock.textContent = '';
     zones = [];
     for (let i = 0; i < game.n; i++) {
-      const top = i > 0 && !(game.n === 4 && i === 3);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'zone';
       b.id = 'zone-' + (i + 1);
-      b.style.gridArea = 'p' + (i + 1);
-      b.dataset.row = top ? 'top' : 'bottom';
+      if (grid) {
+        const top = i > 0 && !(game.n === 4 && i === 3);
+        b.style.gridArea = 'p' + (i + 1);
+        b.dataset.row = top ? 'top' : 'bottom';
+      }
       const face = document.createElement('span');
       face.className = 'face';
       const time = document.createElement('span');
@@ -660,20 +702,251 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       zones.push({ el: b, face, time, note, text: '', state: '', noteText: '' });
     }
     orient();
+    layoutPie();
   }
 
-  // Which way each face is turned. Straight: the far row faces the far side.
-  // Diagonal: a field that owns a corner faces that corner; a field that
-  // spans the whole width has no corner of its own and stays straight.
+  // Which way each face is turned with 2 and 4 players. Straight: the far row
+  // faces the far side. Diagonal, with 4: each field faces its own corner.
+  // (In a pie the script turns the digits itself, see layoutPie.)
   function orient() {
-    const diag = settings.diagonal && game.n >= 3;
+    if (clock.dataset.layout === 'pie') return;
+    const diag = settings.diagonal && game.n === 4;
     zones.forEach((z, i) => {
       let angle;
-      if (diag) angle = (game.n === 4 ? [45, 135, -135, -45] : [0, 135, -135])[i];
+      if (diag) angle = [45, 135, -135, -45][i];
       else angle = z.el.dataset.row === 'top' ? 180 : 0;
       z.face.style.transform = angle ? 'rotate(' + angle + 'deg)' : '';
       z.el.toggleAttribute('data-diag', Math.abs(angle) % 90 !== 0);
     });
+  }
+
+  // ---------- The pie: any number of players other than 2 and 4 ----------
+  // The screen is cut into slices that meet in the middle, all with the same
+  // area. Seen from the centre, each of the four screen edges covers exactly a
+  // quarter of the area, so walking the edge at "a quarter per side" and
+  // cutting at equal steps gives equal slices on any screen shape.
+  //
+  // Inside each slice the digits are placed where they can be largest: the
+  // position, the turn and the size are searched for, with the feet of the
+  // digits pointing out toward the player who sits by that slice.
+  const rays = document.getElementById('rays');
+  const PIE = {
+    edgeMargin: 12,   // px kept free along the screen edge
+    rayMargin: 9,     // px kept free along the lines between slices
+    knobRadius: 46,   // px kept free around the button in the middle
+    lineHeight: 0.8,  // height of the digit row, in font sizes (matches the CSS)
+    noteHeight: 19,   // gap plus one line of the small text under the digits
+    turns: [0, -10, 10, -20, 20, -30, 30], // degrees the digits may turn away from straight out
+    turnCost: 0.003,  // size given up per degree of such a turn
+    spread: 1.25      // no slice shows digits more than this much larger than the smallest
+  };
+
+  // t runs once around the edge, clockwise on screen, starting at the bottom centre.
+  function edgePoint(t, W, H) {
+    t = ((t % 1) + 1) % 1;
+    if (t < 0.125) return [W / 2 - (t / 0.125) * (W / 2), H];
+    if (t < 0.375) return [0, H - ((t - 0.125) / 0.25) * H];
+    if (t < 0.625) return [((t - 0.375) / 0.25) * W, 0];
+    if (t < 0.875) return [W, ((t - 0.625) / 0.25) * H];
+    return [W - ((t - 0.875) / 0.125) * (W / 2), H];
+  }
+
+  function slice(ta, tb, W, H, inset) {
+    const C = [W / 2, H / 2];
+    const pts = [C, edgePoint(ta, W, H)];
+    for (let k = Math.floor(ta) - 1; k <= Math.floor(tb) + 1; k++) {
+      for (const c of [0.125, 0.375, 0.625, 0.875]) {
+        if (k + c > ta + 1e-9 && k + c < tb - 1e-9) pts.push(edgePoint(c, W, H));
+      }
+    }
+    pts.splice(2, pts.length - 2, ...pts.slice(2).sort((p, q) => turnFrom(ta, p, W, H) - turnFrom(ta, q, W, H)));
+    pts.push(edgePoint(tb, W, H));
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    // Each side as "stay this far inside this line".
+    const planes = pts.map((p, i) => {
+      const q = pts[(i + 1) % pts.length];
+      let nx = q[1] - p[1], ny = p[0] - q[0];
+      const len = Math.hypot(nx, ny) || 1;
+      nx /= len; ny /= len;
+      if (nx * (cx - p[0]) + ny * (cy - p[1]) < 0) { nx = -nx; ny = -ny; }
+      let margin = PIE.rayMargin;
+      if (i !== 0 && i !== pts.length - 1) {
+        margin = PIE.edgeMargin + (Math.abs(nx) > 0.5 ? (nx > 0 ? inset.left : inset.right) : (ny > 0 ? inset.top : inset.bottom));
+      }
+      return { nx, ny, px: p[0], py: p[1], margin };
+    });
+    const out = Math.hypot(cx - C[0], cy - C[1]) || 1;
+    return { pts, planes, ux: (cx - C[0]) / out, uy: (cy - C[1]) / out };
+  }
+  // Order corner points along the edge after ta.
+  function turnFrom(ta, p, W, H) {
+    for (const c of [0.125, 0.375, 0.625, 0.875]) {
+      const e = edgePoint(c, W, H);
+      if (e[0] === p[0] && e[1] === p[1]) return (((c - ta) % 1) + 1) % 1;
+    }
+    return 0;
+  }
+
+  // Largest font size for a block of digits centred on (x, y), turned so that
+  // e2 is "down" for the reader. box: { w: width per font size, minW, extraH }.
+  function sizeAt(planes, x, y, e1x, e1y, e2x, e2y, box) {
+    let fs = Infinity, fixed = Infinity;
+    for (const p of planes) {
+      const g = p.nx * (x - p.px) + p.ny * (y - p.py) - p.margin;
+      if (g <= 0) return 0;
+      const a1 = Math.abs(p.nx * e1x + p.ny * e1y);
+      const a2 = Math.abs(p.nx * e2x + p.ny * e2y);
+      fs = Math.min(fs, (g - box.extraH / 2 * a2) / (box.w / 2 * a1 + PIE.lineHeight / 2 * a2));
+      const rest = g - box.minW / 2 * a1 - box.extraH / 2 * a2;
+      fixed = Math.min(fixed, a2 > 1e-9 ? rest / (PIE.lineHeight / 2 * a2) : (rest >= 0 ? Infinity : -1));
+    }
+    if (box.w * fs < box.minW) fs = Math.min(fs, fixed);
+    if (fs <= 0) return 0;
+    // keep clear of the button in the middle
+    const hw = Math.max(box.w * fs, box.minW) / 2, hh = (PIE.lineHeight * fs + box.extraH) / 2;
+    const dx = x - clock.clientWidth / 2, dy = y - clock.clientHeight / 2;
+    const lx = Math.max(Math.abs(dx * e1x + dy * e1y) - hw, 0);
+    const ly = Math.max(Math.abs(dx * e2x + dy * e2y) - hh, 0);
+    return Math.hypot(lx, ly) < PIE.knobRadius ? 0 : fs;
+  }
+
+  // Search one slice. onAxis: the slice is its own mirror image, so the digits stay on the centre line.
+  function fitSlice(s, box, W, H, onAxis) {
+    const xs = s.pts.map((p) => p[0]), ys = s.pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const straight = Math.atan2(-s.ux, s.uy) * 180 / Math.PI;
+    const turns = onAxis ? [0] : PIE.turns.slice();
+    if (!onAxis) {
+      // also try facing a screen edge or corner squarely, when that is not far off
+      for (let a = -180; a < 180; a += 45) {
+        const d = ((a - straight + 540) % 360) - 180;
+        if (Math.abs(d) <= 50 && !turns.some((t) => Math.abs(t - d) < 4)) turns.push(d);
+      }
+    }
+    let best = { fs: 0, score: 0, x: (x0 + x1) / 2, y: (y0 + y1) / 2, angle: straight };
+    for (const turn of turns) {
+      const angle = straight + turn, r = angle * Math.PI / 180;
+      const e1x = Math.cos(r), e1y = Math.sin(r), e2x = -Math.sin(r), e2y = Math.cos(r);
+      const cost = 1 - PIE.turnCost * Math.abs(turn);
+      const tryAt = (x, y) => {
+        const fs = sizeAt(s.planes, x, y, e1x, e1y, e2x, e2y, box);
+        if (fs * cost > best.score) best = { fs, score: fs * cost, x, y, angle };
+      };
+      const N = 30;
+      let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, stepX = (x1 - x0) / N, stepY = (y1 - y0) / N;
+      for (let j = 0; j <= N; j++) {
+        if (onAxis) tryAt(W / 2, y0 + j * stepY);
+        else for (let i = 0; i <= N; i++) tryAt(x0 + i * stepX, y0 + j * stepY);
+      }
+      // two rounds of closer looks around the best spot for this turn
+      for (let round = 0; round < 3; round++) {
+        if (best.angle === angle) { cx = best.x; cy = best.y; } else break;
+        stepX /= 4; stepY /= 4;
+        for (let j = -4; j <= 4; j++) {
+          if (onAxis) tryAt(W / 2, cy + j * stepY);
+          else for (let i = -4; i <= 4; i++) tryAt(cx + i * stepX, cy + j * stepY);
+        }
+      }
+    }
+    return best;
+  }
+
+  // Width of one digit and of the longest small text, measured in the fonts actually in use.
+  function measureType() {
+    const probe = document.createElement('span');
+    probe.className = 'time';
+    probe.style.cssText = 'position:absolute;visibility:hidden;font-size:100px';
+    probe.innerHTML = '<span>0</span>';
+    const note = document.createElement('span');
+    note.className = 'note';
+    note.style.cssText = 'position:absolute;visibility:hidden;font-size:11px';
+    note.textContent = 'Trykk for å fortsette';
+    clock.append(probe, note);
+    const ch = probe.firstChild.getBoundingClientRect().width / 100 || 0.4;
+    const noteW = note.getBoundingClientRect().width || 150;
+    probe.remove(); note.remove();
+    const safe = document.createElement('div');
+    safe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.append(safe);
+    const cs = getComputedStyle(safe);
+    const inset = { top: parseFloat(cs.paddingTop) || 0, right: parseFloat(cs.paddingRight) || 0, bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0 };
+    safe.remove();
+    return { ch, noteW, inset };
+  }
+
+  // Digits come in three widths: up to 9:59, up to 59:59, and with hours.
+  const WIDTHS = { 4: 3.46, 5: 4.46, 7: 5.92 }; // in digit widths; a colon counts 0.46
+  const widthClass = (text) => (text.length > 5 ? 7 : text.length > 4 ? 5 : 4);
+
+  function fitAll(n, t0, W, H, type, cls, notes) {
+    const box = { w: WIDTHS[cls] * type.ch, minW: notes ? type.noteW : 0, extraH: notes ? PIE.noteHeight : 0 };
+    const fits = [];
+    for (let k = 0; k < n; k++) {
+      // the slice that is this one's mirror image, left to right
+      const mirror = (((Math.round(-2 * t0 * n) - (k + 1)) % n) + n) % n;
+      if (mirror < k) {
+        const m = fits[mirror];
+        fits.push({ fs: m.fs, x: W - m.x, y: m.y, angle: -m.angle });
+      } else {
+        fits.push(fitSlice(slice(t0 + k / n, t0 + (k + 1) / n, W, H, type.inset), box, W, H, mirror === k));
+      }
+    }
+    return fits;
+  }
+  const smallest = (fits) => Math.min(...fits.map((f) => f.fs));
+
+  function layoutPie() {
+    const pie = clock.dataset.layout === 'pie';
+    rays.toggleAttribute('hidden', !pie); // an SVG element has no .hidden property
+    if (!pie) return;
+    const W = clock.clientWidth, H = clock.clientHeight, n = game.n;
+    if (!W || !H) return;
+    const type = measureType();
+    // Two ways to place the cuts that keep left and right alike: a slice
+    // centred on the bottom, or a cut at the bottom centre. Take the one
+    // whose smallest digits are largest.
+    const a = -1 / (2 * n), b = 0;
+    const t0 = smallest(fitAll(n, b, W, H, type, 5, false)) > smallest(fitAll(n, a, W, H, type, 5, false)) * 1.03 ? b : a;
+    // Keep the small text only where it costs the digits little.
+    const bare = fitAll(n, t0, W, H, type, 5, false), noted = fitAll(n, t0, W, H, type, 5, true);
+    const notes = noted.every((f, i) => f.fs >= 0.85 * bare[i].fs);
+    clock.dataset.notes = notes ? 'on' : 'off';
+    const byClass = {};
+    for (const cls of [4, 5, 7]) {
+      const fits = cls === 5 ? (notes ? noted : bare) : fitAll(n, t0, W, H, type, cls, notes);
+      const cap = smallest(fits) * PIE.spread;
+      byClass[cls] = fits.map((f) => ({ x: f.x, y: f.y, angle: f.angle, fs: Math.floor(Math.min(f.fs, cap) * 2) / 2 }));
+    }
+    rays.textContent = '';
+    zones.forEach((z, k) => {
+      const s = slice(t0 + k / n, t0 + (k + 1) / n, W, H, type.inset);
+      z.el.style.clipPath = 'polygon(' + s.pts.map((p) => p[0].toFixed(2) + 'px ' + p[1].toFixed(2) + 'px').join(',') + ')';
+      z.fits = { 4: byClass[4][k], 5: byClass[5][k], 7: byClass[7][k] };
+      applyFit(z, widthClass(z.text || '0:00'));
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', W / 2); line.setAttribute('y1', H / 2);
+      line.setAttribute('x2', s.pts[1][0]); line.setAttribute('y2', s.pts[1][1]);
+      rays.append(line);
+    });
+  }
+
+  function applyFit(z, cls) {
+    const f = z.fits && z.fits[cls];
+    if (!f) return;
+    z.fitClass = cls;
+    z.face.style.left = f.x.toFixed(1) + 'px';
+    z.face.style.top = f.y.toFixed(1) + 'px';
+    z.face.style.transform = 'translate(-50%, -50%) rotate(' + f.angle.toFixed(2) + 'deg)';
+    z.time.style.fontSize = f.fs + 'px';
+  }
+
+  let relayout = 0;
+  const queueLayout = () => { cancelAnimationFrame(relayout); relayout = requestAnimationFrame(() => { if (game) layoutPie(); }); };
+  window.addEventListener('resize', queueLayout);
+  if (document.fonts) {
+    document.fonts.ready.then(queueLayout);
+    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', queueLayout);
   }
 
   function formatTime(ms, live) {
@@ -712,6 +985,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
           z.time.append(s);
         }
         z.time.toggleAttribute('data-long', text.length > 5);
+        if (z.fits && widthClass(text) !== z.fitClass) applyFit(z, widthClass(text));
       }
       if (force || state !== z.state) {
         z.state = state;
@@ -894,6 +1168,11 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 
   function drawMenu() {
     for (const n of [2, 3, 4]) $('players-' + n).setAttribute('aria-pressed', String(settings.players === n));
+    const more = settings.players > 4;
+    $('players-value').setAttribute('aria-pressed', String(more));
+    $('players-value').textContent = more ? String(settings.players) : 'N';
+    $('players-value').setAttribute('aria-label', (more ? settings.players + ' spillere. ' : '') + 'Trykk for å skrive antall spillere, opptil ' + CONFIG.maxPlayers);
+    $('players-max').textContent = 'maks ' + CONFIG.maxPlayers;
     const tl = timeLabel(settings.time);
     $('time-value').textContent = tl;
     $('time-value').setAttribute('aria-label', tl + '. Trykk for å skrive eksakt tid');
@@ -968,6 +1247,14 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
         return m < 1 ? null : Math.min(m * 60, MAX_TIME);
       }
     },
+    players: {
+      inputs: [$('players-n')],
+      fill() { this.inputs[0].value = settings.players > 4 ? String(settings.players) : ''; },
+      read() {
+        const n = Number(digits(this.inputs[0]) || 0);
+        return n < 2 ? null : Math.min(n, CONFIG.maxPlayers);
+      }
+    },
     inc: {
       inputs: [$('inc-sec')],
       fill() { this.inputs[0].value = String(settings.inc); },
@@ -1007,7 +1294,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     if (refocus) $(key + '-value').focus();
   }
 
-  for (const key of ['time', 'inc']) {
+  for (const key of ['players', 'time', 'inc']) {
     const box = $(key + '-edit');
     $(key + '-value').addEventListener('click', () => beginEdit(key));
     // Keep focus in the field while the tick is pressed, so the tap lands on the tick and nothing else.
