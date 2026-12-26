@@ -158,7 +158,7 @@ button { font: inherit; color: inherit; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2cqh;
+  gap: 2svh; /* the same length the dots cancel below */
   padding: 14px;
   pointer-events: none; /* a turned face must not catch taps meant for the field beside it */
 }
@@ -386,6 +386,32 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 /* ---------- Offer to install ---------- */
 .install-icon { width: 64px; height: 64px; border-radius: 15px; }
 .install-icon[hidden] { display: none; }
+/* A dot for each time a player has run out of time, above the digits.
+   In halves and quarters the row takes no room of its own: the dots sit in the space
+   that mirrors the small text below the digits, so nothing moves when one appears. */
+.dots {
+  --dot: clamp(10px, 2.8cqw, 16px);
+  display: flex; justify-content: center; align-items: flex-end;
+  gap: calc(var(--dot) * .6);
+  height: 0;
+  margin-bottom: -2svh; /* cancels the gap to the digits */
+  color: var(--flag);
+}
+.dots i { flex: none; width: var(--dot); height: var(--dot); margin-bottom: var(--dot); border-radius: 50%; background: currentColor; }
+.zone[data-state="live"] .dots, .zone[data-state="low"] .dots { color: inherit; }
+/* In a pie the row is part of the box the digits are fitted with (PIE.dotRow). */
+.clock[data-layout="pie"] .dots { --dot: 10px; height: 10px; margin-bottom: 6px; }
+.clock[data-layout="pie"] .dots i { margin-bottom: 0; }
+
+.row[hidden] { display: none; }
+/* A row that continues the one above it: no label, no rule. */
+.row.plain { flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; padding: 0 0 12px; border-top: 0; }
+.seg.words .pick { flex: 1; width: auto; padding: 0 6px; font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+.row-note { margin: 0; font-size: 13px; opacity: .7; }
+.row-note[hidden] { display: none; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.stack .btn { flex: none; }
+
 .install-lines { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 14px; line-height: 1.4; }
 .btn[hidden] { display: none; }
 
@@ -396,7 +422,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   .sheet { padding-left: 12px; padding-right: 12px; }
   .row { gap: 8px; }
   .row-label { font-size: 14px; }
-  .row-sub, .status, .pending { font-size: 12px; }
+  .row-sub, .row-note, .status, .pending { font-size: 12px; }
   .stepper .step { width: 28px; }
   .stepper .value { min-width: 60px; font-size: 15px; }
   .seg .pick { width: 40px; }
@@ -472,12 +498,36 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
         </div>
       </div>
       <div class="row">
+        <span class="row-label" id="lbl-extend">Alarm ved tom tid<span class="row-sub">Gir valg om ekstra tid</span></span>
+        <button class="switch" type="button" role="switch" id="extend" aria-labelledby="lbl-extend" aria-checked="false"></button>
+      </div>
+      <div class="row" id="extra-row" hidden>
+        <span class="row-label" id="lbl-extra">Ekstra tid</span>
+        <div class="stepper" id="extra-stepper" role="group" aria-labelledby="lbl-extra">
+          <button type="button" class="step" id="extra-less" aria-label="Mindre ekstra tid">−</button>
+          <button type="button" class="value" id="extra-value">+1 min</button>
+          <button type="button" class="step" id="extra-more" aria-label="Mer ekstra tid">+</button>
+          <div class="edit" id="extra-edit" hidden>
+            <input id="extra-min" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="Minutter ekstra tid">
+            <span class="unit">min</span>
+            <button type="button" class="ok" id="extra-ok" aria-label="Bruk den ekstra tiden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
         <span class="row-label" id="lbl-diag">Diagonale tall<span class="row-sub">Mot hjørnene, med 4 spillere</span></span>
         <button class="switch" type="button" role="switch" id="diagonal" aria-labelledby="lbl-diag" aria-checked="true"></button>
       </div>
       <div class="row">
         <span class="row-label" id="lbl-sound">Lyd og vibrasjon</span>
         <button class="switch" type="button" role="switch" id="sound" aria-labelledby="lbl-sound" aria-checked="true"></button>
+      </div>
+      <div class="row plain" id="audio-row">
+        <div class="seg words" role="group" aria-labelledby="lbl-sound">
+          <button type="button" class="pick" id="audio-vibrate">Kun vibrasjon</button>
+          <button type="button" class="pick" id="audio-both">Vibrasjon og lyd</button>
+        </div>
+        <p class="row-note" id="vibrate-note" hidden>Vibrasjon støttes ikke på denne enheten</p>
       </div>
       <div class="row">
         <span class="row-label" id="lbl-fs">Fullskjerm<span class="row-sub" id="fs-sub" hidden>Støttes ikke i nettleseren</span></span>
@@ -491,6 +541,18 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     <div class="actions">
       <button class="btn" type="button" id="new-round">Ny runde</button>
       <button class="btn primary" type="button" id="menu-done">Lukk</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="overtime" aria-labelledby="overtime-title">
+  <div class="sheet">
+    <h2 id="overtime-title">Tiden er ute</h2>
+    <p class="install-lines" id="overtime-who"></p>
+    <div class="stack">
+      <button class="btn primary" type="button" id="overtime-one"></button>
+      <button class="btn" type="button" id="overtime-all"></button>
+      <button class="btn" type="button" id="overtime-none">Ingen ekstra tid</button>
     </div>
   </div>
 </dialog>
@@ -520,12 +582,21 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   // The − and + buttons walk these presets; a typed value can be anything up to the maximum.
   const TIMES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((m) => m * 60); // seconds, whole minutes
   const INCS = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];                               // seconds
+  const EXTRAS = [1, 2, 3, 5, 10, 15].map((m) => m * 60);                         // seconds, whole minutes
   const MAX_TIME = 599 * 60; // 9:59:00, the most the digits have room for
   const MAX_INC = 600;
   const LOW_MS = 10000;
   const STORE_KEY = 'sjakklokke.settings.v1';
 
-  const settings = { players: 2, time: 300, inc: 0, diagonal: true, sound: true, fullscreen: true };
+  const settings = {
+    players: 2, time: 300, inc: 0,
+    extend: false, // when a player runs out: sound an alarm and offer extra time
+    extra: 60,     // seconds of extra time offered then
+    diagonal: true,
+    sound: true,   // signals at all
+    audio: 'both', // which signals: 'vibrate' (vibration only) or 'both' (vibration and sound)
+    fullscreen: true
+  };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (saved && typeof saved === 'object') applySaved(saved);
@@ -538,6 +609,9 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     if (Number.isInteger(s.inc) && s.inc >= 0 && s.inc <= MAX_INC) settings.inc = s.inc;
     if (typeof s.diagonal === 'boolean') settings.diagonal = s.diagonal;
     if (typeof s.sound === 'boolean') settings.sound = s.sound;
+    if (s.audio === 'vibrate' || s.audio === 'both') settings.audio = s.audio;
+    if (typeof s.extend === 'boolean') settings.extend = s.extend;
+    if (Number.isFinite(s.extra) && s.extra > 0) settings.extra = Math.min(Math.max(1, Math.ceil(s.extra / 60)) * 60, MAX_TIME);
     if (typeof s.fullscreen === 'boolean') settings.fullscreen = s.fullscreen;
   }
   function saveSettings() {
@@ -555,6 +629,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       remaining: Array(n).fill(settings.time * 1000),
       moves: Array(n).fill(0),
       out: Array(n).fill(false),
+      flags: Array(n).fill(0), // how many times each player has run out of time
       active: -1,
       status: 'idle',
       turnStart: 0
@@ -599,7 +674,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   }
 
   function tapZone(i) {
-    if (menu.open || $('install').open) return;
+    if (menu.open || $('install').open || $('overtime').open) return;
     if (game.status === 'idle') {
       game.active = i;
       run();
@@ -626,6 +701,14 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   function flagFall() {
     const a = game.active;
     game.remaining[a] = 0;
+    game.flags[a] += 1;
+    if (settings.extend) {
+      // Stop the clock, ring, and let the players decide about extra time.
+      game.status = 'alarm';
+      alarm();
+      askOvertime();
+      return;
+    }
     game.out[a] = true;
     alarm();
     const alive = game.out.filter((o) => !o).length;
@@ -636,6 +719,35 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       game.turnStart = Date.now();
       lowSeen = game.remaining[game.active] < LOW_MS;
     }
+  }
+
+  // ---------- Out of time, with "Alarm ved tom tid" on ----------
+  function askOvertime() {
+    const who = 'spiller ' + (game.active + 1);
+    const add = '+' + Math.round(settings.extra / 60) + ' min til ';
+    $('overtime-who').textContent = who.charAt(0).toUpperCase() + who.slice(1) + ' er tom for tid';
+    $('overtime-one').textContent = add + who;
+    $('overtime-all').textContent = add + 'alle';
+    if (!$('overtime').open) $('overtime').showModal();
+  }
+
+  // choice: 'one' (extra time to the player who ran out), 'all', or 'none'.
+  function settleOvertime(choice) {
+    if (game.status !== 'alarm') return;
+    stopAlarm();
+    const a = game.active, add = settings.extra * 1000;
+    if (choice === 'one') {
+      game.remaining[a] += add;
+    } else if (choice === 'all') {
+      for (let i = 0; i < game.n; i++) if (!game.out[i]) game.remaining[i] += add;
+    } else {
+      game.out[a] = true;
+      if (game.out.filter((o) => !o).length > 1) game.active = nextPlayer(a);
+    }
+    // The clock stays stopped until someone taps, as after any pause.
+    game.status = game.out.filter((o) => !o).length > 1 ? 'paused' : 'over';
+    $('overtime').close();
+    paint();
   }
 
   let lowSeen = false;
@@ -689,7 +801,9 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       time.className = 'time';
       const note = document.createElement('span');
       note.className = 'note';
-      face.append(time, note);
+      const dots = document.createElement('span');
+      dots.className = 'dots';
+      face.append(dots, time, note);
       b.append(face);
       b.addEventListener('pointerdown', (e) => {
         if (e.button > 0) return;
@@ -699,7 +813,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       b.addEventListener('click', (e) => { if (e.detail === 0) tapZone(i); });
       b.addEventListener('contextmenu', (e) => e.preventDefault());
       clock.append(b);
-      zones.push({ el: b, face, time, note, text: '', state: '', noteText: '' });
+      zones.push({ el: b, face, dots, time, note, text: '', state: '', noteText: '', flags: 0 });
     }
     orient();
     layoutPie();
@@ -736,6 +850,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     knobRadius: 46,   // px kept free around the button in the middle
     lineHeight: 0.8,  // height of the digit row, in font sizes (matches the CSS)
     noteHeight: 19,   // gap plus one line of the small text under the digits
+    dotRow: 20,       // the row of dots above the digits, and its gap
     turns: [0, -10, 10, -20, 20, -30, 30], // degrees the digits may turn away from straight out
     turnCost: 0.003,  // size given up per degree of such a turn
     spread: 1.25      // no slice shows digits more than this much larger than the smallest
@@ -880,7 +995,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   const widthClass = (text) => (text.length > 5 ? 7 : text.length > 4 ? 5 : 4);
 
   function fitAll(n, t0, W, H, type, cls, notes) {
-    const box = { w: WIDTHS[cls] * type.ch, minW: notes ? type.noteW : 0, extraH: notes ? PIE.noteHeight : 0 };
+    const box = { w: WIDTHS[cls] * type.ch, minW: notes ? type.noteW : 0, extraH: PIE.dotRow + (notes ? PIE.noteHeight : 0) };
     const fits = [];
     for (let k = 0; k < n; k++) {
       // the slice that is this one's mirror image, left to right
@@ -968,7 +1083,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       const r = remainingOf(i);
       const isActive = i === game.active;
       let state;
-      if (game.out[i]) state = 'out';
+      if (game.out[i] || (game.status === 'alarm' && isActive)) state = 'out';
       else if (game.status === 'idle') state = 'idle';
       else if (game.status === 'running' && isActive) state = r < LOW_MS ? 'low' : 'live';
       else if (game.status === 'paused' && isActive) state = 'held';
@@ -1002,46 +1117,78 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       if (force || note !== z.noteText) {
         z.noteText = note;
         z.note.textContent = note;
-        z.el.setAttribute('aria-label', who + ', ' + note + ', ' + text);
       }
+      const flags = game.flags[i];
+      if (force || flags !== z.flags) {
+        z.flags = flags;
+        z.dots.textContent = '';
+        for (let k = 0; k < Math.min(flags, 5); k++) z.dots.append(document.createElement('i'));
+      }
+      z.el.setAttribute('aria-label', who + ', ' + note + ', ' + text + (flags ? ', tom for tid ' + flags + (flags === 1 ? ' gang' : ' ganger') : ''));
     }
   }
 
   // ---------- Sound and vibration ----------
   let ac = null;
   function audio() {
-    if (!settings.sound) return null;
+    if (!settings.sound || settings.audio !== 'both') return null;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume().catch(() => {});
       return ac;
     } catch (e) { return null; }
   }
-  function tone(freq, dur, delay, vol, type) {
+  // The bell: a small reception bell, built from a base pitch and a set of
+  // partials [pitch ratio, loudness, ring time in seconds].
+  const BELL = {
+    f0: 1480,
+    level: 0.16,
+    partials: [[1, 1, 1.6], [1.003, 0.6, 1.6], [2, 0.25, 0.9], [2.74, 0.5, 1.0], [5.37, 0.2, 0.5], [8.9, 0.08, 0.25]]
+  };
+  // One strike. delay in seconds from now; shorten < 1 damps the ring, as when a bell is struck again and again.
+  function strike(delay, volume, shorten) {
     const ctx = audio();
     if (!ctx || ctx.state !== 'running') return;
-    const t = ctx.currentTime + (delay || 0);
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type || 'triangle';
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(vol || 0.12, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
+    const when = ctx.currentTime + 0.01 + delay;
+    const out = ctx.createGain();
+    out.gain.value = BELL.level * volume;
+    out.connect(ctx.destination);
+    for (const [ratio, loud, time] of BELL.partials) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const end = when + time * shorten;
+      osc.frequency.value = BELL.f0 * ratio;
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(loud, when + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      osc.connect(gain).connect(out);
+      osc.start(when);
+      osc.stop(end + 0.05);
+    }
   }
   function buzz(pattern) {
     if (!settings.sound) return;
     try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) { /* ignore */ }
   }
-  function tick() { tone(1500, 0.045, 0, 0.14, 'square'); buzz(12); }
-  function warn() { tone(880, 0.16, 0, 0.14); buzz(60); }
-  function alarm() {
-    tone(440, 0.22, 0, 0.2, 'square');
-    tone(440, 0.22, 0.3, 0.2, 'square');
-    tone(330, 0.5, 0.6, 0.2, 'square');
+  function tick() { strike(0, 1, 1); buzz(12); }                              // the turn passes
+  function warn() { strike(0, 0.6, 0.35); strike(0.14, 0.6, 0.35); buzz(60); } // ten seconds left
+  function ring() {                                                           // one burst of the alarm
+    for (let i = 0; i < 11; i++) strike(i * 0.09, i % 2 ? 0.7 : 1, 0.3);
     buzz([200, 100, 200, 100, 400]);
+  }
+  // Three bursts, or fewer if stopAlarm() comes first.
+  let alarmTimer = 0;
+  function alarm() {
+    stopAlarm();
+    ring();
+    let rounds = 1;
+    alarmTimer = setInterval(() => { if (rounds++ >= 3) stopAlarm(); else ring(); }, 1350);
+  }
+  function stopAlarm() {
+    if (!alarmTimer) return;
+    clearInterval(alarmTimer);
+    alarmTimer = 0;
+    try { navigator.vibrate && navigator.vibrate(0); } catch (e) { /* ignore */ }
   }
 
   // ---------- Keeping the screen on ----------
@@ -1183,6 +1330,17 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     $('inc-value').setAttribute('aria-label', il + '. Trykk for å skrive eksakt tillegg');
     $('inc-less').disabled = settings.inc <= INCS[0];
     $('inc-more').disabled = settings.inc >= INCS[INCS.length - 1];
+    $('extend').setAttribute('aria-checked', String(settings.extend));
+    $('extra-row').hidden = !settings.extend;
+    const el = '+' + Math.round(settings.extra / 60) + ' min';
+    $('extra-value').textContent = el;
+    $('extra-value').setAttribute('aria-label', el + '. Trykk for å skrive eksakt ekstra tid');
+    $('extra-less').disabled = settings.extra <= EXTRAS[0];
+    $('extra-more').disabled = settings.extra >= EXTRAS[EXTRAS.length - 1];
+    $('audio-row').hidden = !settings.sound;
+    $('audio-vibrate').setAttribute('aria-pressed', String(settings.audio === 'vibrate'));
+    $('audio-both').setAttribute('aria-pressed', String(settings.audio === 'both'));
+    $('vibrate-note').hidden = 'vibrate' in navigator;
     $('diagonal').setAttribute('aria-checked', String(settings.diagonal));
     $('sound').setAttribute('aria-checked', String(settings.sound));
     $('fullscreen').setAttribute('aria-checked', String(!!fsElement()));
@@ -1255,6 +1413,14 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
         return n < 2 ? null : Math.min(n, CONFIG.maxPlayers);
       }
     },
+    extra: {
+      inputs: [$('extra-min')],
+      fill() { this.inputs[0].value = String(Math.round(settings.extra / 60)); },
+      read() {
+        const m = Number(digits(this.inputs[0]) || 0);
+        return m < 1 ? null : Math.min(m * 60, MAX_TIME);
+      }
+    },
     inc: {
       inputs: [$('inc-sec')],
       fill() { this.inputs[0].value = String(settings.inc); },
@@ -1294,7 +1460,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     if (refocus) $(key + '-value').focus();
   }
 
-  for (const key of ['players', 'time', 'inc']) {
+  for (const key of ['players', 'time', 'inc', 'extra']) {
     const box = $(key + '-edit');
     $(key + '-value').addEventListener('click', () => beginEdit(key));
     // Keep focus in the field while the tick is pressed, so the tap lands on the tick and nothing else.
@@ -1329,12 +1495,34 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     orient();
     drawMenu();
   });
+  $('extra-less').addEventListener('click', () => stepList(EXTRAS, 'extra', -1));
+  $('extra-more').addEventListener('click', () => stepList(EXTRAS, 'extra', 1));
+  $('extend').addEventListener('click', () => {
+    settings.extend = !settings.extend;
+    saveSettings();
+    drawMenu();
+  });
   $('sound').addEventListener('click', () => {
     settings.sound = !settings.sound;
     saveSettings();
     drawMenu();
     if (settings.sound) { audio(); tick(); }
   });
+  for (const mode of ['vibrate', 'both']) {
+    $('audio-' + mode).addEventListener('click', () => {
+      settings.audio = mode;
+      saveSettings();
+      drawMenu();
+      audio();
+      tick(); // a sample of the choice: a buzz, with the sound too if that was chosen
+    });
+  }
+  for (const choice of ['one', 'all', 'none']) {
+    $('overtime-' + choice).addEventListener('click', () => settleOvertime(choice));
+  }
+  // The question has to be answered: Escape does not dismiss it.
+  $('overtime').addEventListener('cancel', (e) => e.preventDefault());
+  $('overtime').addEventListener('close', () => { if (game.status === 'alarm') $('overtime').showModal(); });
   $('fullscreen').addEventListener('click', async () => {
     settings.fullscreen = !fsElement();
     saveSettings();
@@ -1364,9 +1552,11 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       game.remaining = g.remaining.map(Number);
       game.moves = g.moves.map(Number);
       game.out = g.out.map(Boolean);
+      if (Array.isArray(g.flags) && g.flags.length === g.n) game.flags = g.flags.map(Number);
       game.active = g.active;
       game.status = g.status === 'running' ? 'paused' : g.status;
       paint(true);
+      if (game.status === 'alarm') askOvertime();
     }
     drawMenu();
     keepAwake(false);
