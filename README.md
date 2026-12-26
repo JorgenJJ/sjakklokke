@@ -6,9 +6,9 @@ En minimalistisk sjakklokke for 2 til 8 spillere, laget for å ligge på bordet 
 
 - Ett felt per spiller. Trykk på ditt eget felt for å sende turen videre.
 - Med 2 og 4 spillere deles skjermen i halvdeler og kvarter. Med 4 spillere står tallene diagonalt mot hjørnene. Med 3, eller 5 og flere (velg «N» og skriv antallet), deles den i like store kakestykker ut fra midten, og tallene plasseres og snus slik at de blir størst mulig i hvert stykke.
-- Hold knappen i midten inne i ett sekund for bare å stoppe klokka. Et vanlig trykk setter klokka på pause og åpner innstillingene: antall spillere, tid per spiller, tillegg per trekk, alarm ved tom tid, lyd og fullskjerm.
+- Hold knappen i midten inne i ett sekund for bare å stoppe klokka. Et vanlig trykk setter klokka på pause og åpner innstillingene: antall spillere, tid per spiller, tillegg per trekk, lyd og fullskjerm.
 - Lyd velges med tre knapper: ingen lyd, vibrasjon, eller lyd (som også vibrerer). Hold «Lyd» inne i ett sekund for å velge mellom en liten bjelle og et kort pip.
-- Med «Alarm ved tom tid» på stopper klokka og ringer når en spiller går tom, og spør om det skal gis ekstra tid til den spilleren, til alle, eller ingen. Hvor mye ekstra tid er valgfritt. Uten dette er spilleren ute, som før.
+- Når en spiller går tom for tid, stopper klokka og ringer. Alle tidene blir stående synlige, og knappen i midten blir rød og viser ekstratiden (for eksempel «+1»). Et trykk på den, eller på et felt, åpner valget: ekstratid til den spilleren, til alle, eller ingen. Der velges også hvor mye ekstratid som gis.
 - En spiller som har gått tom for tid får en rød prikk over tallene sine, én for hver gang.
 - Skjermen holdes våken så lenge siden er åpen.
 - Virker uten nett etter første besøk.
