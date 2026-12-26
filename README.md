@@ -7,16 +7,21 @@ En minimalistisk sjakklokke for 2 til 4 spillere, laget for å ligge på bordet 
 - Ett felt per spiller. Trykk på ditt eget felt for å sende turen videre.
 - Knappen i midten setter klokka på pause og åpner innstillingene: antall spillere, tid per spiller, tillegg per trekk, diagonale tall, lyd og fullskjerm.
 - Skjermen holdes våken så lenge siden er åpen.
+- Virker uten nett etter første besøk.
 - Kan installeres som app. Første gang siden åpnes, tilbyr den installering; på iPhone gjøres det med «Legg til på Hjem-skjerm» fra Del-menyen.
 
 ## Drift
 
 Siden er én statisk fil, `index.html`, uten byggesteg. Den hostes med GitHub Pages fra `main`-greinen, og `CNAME`-fila peker den til `klokke.jaernes.no`.
 
+`sw.js` lagrer siden, ikonene og skriftene på enheten. Selve siden hentes alltid fersk når det er nett, så en ny versjon av `index.html` trenger ingen endring i `sw.js`. Legger du til nye filer som må virke uten nett, føres de opp i `FILES` der.
+
 DNS hos domeneleverandøren:
 
 | Type  | Navn     | Verdi                |
 | ----- | -------- | -------------------- |
 | CNAME | `klokke` | `jorgenjj.github.io` |
+
+Skriftene i `fonts/` er Big Shoulders Display og Schibsted Grotesk, begge under SIL Open Font License.
 
 De to korte videoklippene som er bakt inn i `index.html`, er hentet fra [NoSleep.js](https://github.com/richtr/NoSleep.js) (MIT) og brukes bare der nettleseren ikke støtter Screen Wake Lock.

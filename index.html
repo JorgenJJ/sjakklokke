@@ -14,9 +14,23 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* The two typefaces live beside the page, so the clock looks the same without a network. */
+@font-face {
+  font-family: "Big Shoulders Display";
+  font-style: normal;
+  font-weight: 700 800;
+  font-display: swap;
+  src: url("fonts/big-shoulders-display-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/schibsted-grotesk-latin.woff2") format("woff2");
+}
+</style>
 <style>
 /* Layout idea: the screen is the clock. One field per player, split by hairlines,
    the fields on the far side turned 180° to face their player. The field whose
@@ -1069,6 +1083,14 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     }
     drawMenu();
     keepAwake(false);
+  }
+
+  // ---------- Work without a network ----------
+  // Only where the page is hosted with its service worker (sw.js) beside it.
+  if ('serviceWorker' in navigator && document.querySelector('link[rel="manifest"]') && window.top === window.self) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => { /* the clock still works online */ });
+    });
   }
 
   // ---------- Offer to install, once ----------
