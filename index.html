@@ -216,7 +216,19 @@ button { font: inherit; color: inherit; }
   touch-action: manipulation;
   box-shadow: 0 0 0 5px var(--board), 0 6px 18px rgba(0, 0, 0, .16);
 }
-.knob svg { width: 26px; height: 26px; }
+.knob { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.knob svg { position: relative; width: 26px; height: 26px; }
+/* Held down while the clock runs: the button fills from the middle for one second, then the clock stops. */
+.knob::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: var(--live); opacity: .4;
+  transform: scale(0);
+}
+.knob.holding::before { animation: knob-hold 1s linear forwards; }
+@keyframes knob-hold { to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .knob.holding::before { animation: none; transform: scale(1); }
+}
 .knob:focus-visible { outline: 3px solid var(--live); outline-offset: 3px; }
 .knob:active { transform: scale(.95); }
 
@@ -407,6 +419,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 /* A row that continues the one above it: no label, no rule. */
 .row.plain { flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; padding: 0 0 12px; border-top: 0; }
 .seg.words .pick { flex: 1; width: auto; padding: 0 6px; font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+.row:not(.plain) > .seg.words .pick { flex: none; min-width: 74px; padding: 0 12px; }
 .row-note { margin: 0; font-size: 13px; opacity: .7; }
 .row-note[hidden] { display: none; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -439,7 +452,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 <main class="clock" id="clock" data-players="2"></main>
 <svg class="rays" id="rays" aria-hidden="true" hidden></svg>
 
-<button class="knob" id="knob" type="button" aria-label="Pause og innstillinger">
+<button class="knob" id="knob" type="button" aria-label="Pause og innstillinger. Hold i ett sekund for bare å stoppe klokka">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
     <path d="M4 7h9M19 7h1M4 17h1M11 17h9"/>
     <circle cx="16" cy="7" r="2.6"/>
@@ -529,6 +542,13 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
         </div>
         <p class="row-note" id="vibrate-note" hidden>Vibrasjon støttes ikke på denne enheten</p>
       </div>
+      <div class="row" id="tone-row" hidden>
+        <span class="row-label" id="lbl-tone">Lyd</span>
+        <div class="seg words" role="group" aria-labelledby="lbl-tone">
+          <button type="button" class="pick" id="tone-beep">Pip</button>
+          <button type="button" class="pick" id="tone-bell">Bjelle</button>
+        </div>
+      </div>
       <div class="row">
         <span class="row-label" id="lbl-fs">Fullskjerm<span class="row-sub" id="fs-sub" hidden>Støttes ikke i nettleseren</span></span>
         <button class="switch" type="button" role="switch" id="fullscreen" aria-labelledby="lbl-fs" aria-checked="false"></button>
@@ -595,6 +615,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     diagonal: true,
     sound: true,   // signals at all
     audio: 'both', // which signals: 'vibrate' (vibration only) or 'both' (vibration and sound)
+    tone: 'bell',  // which sound: 'bell', or 'beep' (the plain tones the clock had first)
     fullscreen: true
   };
   try {
@@ -610,6 +631,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     if (typeof s.diagonal === 'boolean') settings.diagonal = s.diagonal;
     if (typeof s.sound === 'boolean') settings.sound = s.sound;
     if (s.audio === 'vibrate' || s.audio === 'both') settings.audio = s.audio;
+    if (s.tone === 'bell' || s.tone === 'beep') settings.tone = s.tone;
     if (typeof s.extend === 'boolean') settings.extend = s.extend;
     if (Number.isFinite(s.extra) && s.extra > 0) settings.extra = Math.min(Math.max(1, Math.ceil(s.extra / 60)) * 60, MAX_TIME);
     if (typeof s.fullscreen === 'boolean') settings.fullscreen = s.fullscreen;
@@ -1170,12 +1192,41 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     if (!settings.sound) return;
     try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) { /* ignore */ }
   }
-  function tick() { strike(0, 1, 1); buzz(12); }                              // the turn passes
-  function warn() { strike(0, 0.6, 0.35); strike(0.14, 0.6, 0.35); buzz(60); } // ten seconds left
-  function ring() {                                                           // one burst of the alarm
-    for (let i = 0; i < 11; i++) strike(i * 0.09, i % 2 ? 0.7 : 1, 0.3);
-    buzz([200, 100, 200, 100, 400]);
+  // A plain tone, for the 'beep' sound.
+  function tone(freq, dur, delay, vol, type) {
+    const ctx = audio();
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime + (delay || 0);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol || 0.12, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
   }
+  // The two sounds: what each plays when the turn passes, at ten seconds left, and for one burst of the alarm.
+  const SOUNDS = {
+    bell: {
+      tick() { strike(0, 1, 1); },
+      warn() { strike(0, 0.6, 0.35); strike(0.14, 0.6, 0.35); },
+      ring() { for (let i = 0; i < 11; i++) strike(i * 0.09, i % 2 ? 0.7 : 1, 0.3); }
+    },
+    beep: {
+      tick() { tone(1500, 0.045, 0, 0.14, 'square'); },
+      warn() { tone(880, 0.16, 0, 0.14); },
+      ring() {
+        tone(440, 0.22, 0, 0.2, 'square');
+        tone(440, 0.22, 0.3, 0.2, 'square');
+        tone(330, 0.5, 0.6, 0.2, 'square');
+      }
+    }
+  };
+  function tick() { SOUNDS[settings.tone].tick(); buzz(12); }
+  function warn() { SOUNDS[settings.tone].warn(); buzz(60); }
+  function ring() { SOUNDS[settings.tone].ring(); buzz([200, 100, 200, 100, 400]); }
   // Three bursts, or fewer if stopAlarm() comes first.
   let alarmTimer = 0;
   function alarm() {
@@ -1338,6 +1389,9 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     $('extra-less').disabled = settings.extra <= EXTRAS[0];
     $('extra-more').disabled = settings.extra >= EXTRAS[EXTRAS.length - 1];
     $('audio-row').hidden = !settings.sound;
+    $('tone-row').hidden = !settings.sound || settings.audio !== 'both';
+    $('tone-beep').setAttribute('aria-pressed', String(settings.tone === 'beep'));
+    $('tone-bell').setAttribute('aria-pressed', String(settings.tone === 'bell'));
     $('audio-vibrate').setAttribute('aria-pressed', String(settings.audio === 'vibrate'));
     $('audio-both').setAttribute('aria-pressed', String(settings.audio === 'both'));
     $('vibrate-note').hidden = 'vibrate' in navigator;
@@ -1376,7 +1430,34 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     if (menu.open) menu.close();
   }
 
-  $('knob').addEventListener('click', openMenu);
+  // A tap on the knob pauses and opens the menu. Held for a second while the
+  // clock runs, it only stops the clock, and the tap that follows is dropped.
+  const HOLD_MS = 1000;
+  let holdTimer = 0, heldToPause = false;
+  const endHold = () => {
+    clearTimeout(holdTimer);
+    holdTimer = 0;
+    $('knob').classList.remove('holding');
+  };
+  $('knob').addEventListener('pointerdown', (e) => {
+    heldToPause = false;
+    endHold();
+    if (e.button || game.status !== 'running') return;
+    $('knob').classList.add('holding');
+    holdTimer = setTimeout(() => {
+      endHold();
+      if (game.status !== 'running') return;
+      pause();
+      buzz(30);
+      heldToPause = true;
+    }, HOLD_MS);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('knob').addEventListener(type, endHold);
+  $('knob').addEventListener('contextmenu', (e) => e.preventDefault());
+  $('knob').addEventListener('click', () => {
+    if (heldToPause) { heldToPause = false; return; }
+    openMenu();
+  });
   $('menu-close').addEventListener('click', closeMenu);
   $('menu-done').addEventListener('click', closeMenu);
   menu.addEventListener('click', (e) => { if (e.target === menu) closeMenu(); });
@@ -1515,6 +1596,15 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       drawMenu();
       audio();
       tick(); // a sample of the choice: a buzz, with the sound too if that was chosen
+    });
+  }
+  for (const kind of ['beep', 'bell']) {
+    $('tone-' + kind).addEventListener('click', () => {
+      settings.tone = kind;
+      saveSettings();
+      drawMenu();
+      audio();
+      tick(); // a sample
     });
   }
   for (const choice of ['one', 'all', 'none']) {
