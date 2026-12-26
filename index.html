@@ -416,10 +416,14 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
 .clock[data-layout="pie"] .dots i { margin-bottom: 0; }
 
 .row[hidden] { display: none; }
-/* A row that continues the one above it: no label, no rule. */
-.row.plain { flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; padding: 0 0 12px; border-top: 0; }
-.seg.words .pick { flex: 1; width: auto; padding: 0 6px; font-family: var(--font-body); font-size: 14px; font-weight: 600; }
-.row:not(.plain) > .seg.words .pick { flex: none; min-width: 74px; padding: 0 12px; }
+/* A row that is all control: one selector across the full width, no label. */
+.row.wide { flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; }
+.seg.words .pick {
+  flex: 1; width: auto; padding: 0 6px;
+  font-family: var(--font-body); font-size: 14px; font-weight: 600;
+  touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.seg .pick[hidden] { display: none; }
 .row-note { margin: 0; font-size: 13px; opacity: .7; }
 .row-note[hidden] { display: none; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -527,27 +531,15 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
           </div>
         </div>
       </div>
-      <div class="row">
-        <span class="row-label" id="lbl-diag">Diagonale tall<span class="row-sub">Mot hjørnene, med 4 spillere</span></span>
-        <button class="switch" type="button" role="switch" id="diagonal" aria-labelledby="lbl-diag" aria-checked="true"></button>
-      </div>
-      <div class="row">
-        <span class="row-label" id="lbl-sound">Lyd og vibrasjon</span>
-        <button class="switch" type="button" role="switch" id="sound" aria-labelledby="lbl-sound" aria-checked="true"></button>
-      </div>
-      <div class="row plain" id="audio-row">
-        <div class="seg words" role="group" aria-labelledby="lbl-sound">
-          <button type="button" class="pick" id="audio-vibrate">Kun vibrasjon</button>
-          <button type="button" class="pick" id="audio-both">Vibrasjon og lyd</button>
+      <div class="row wide">
+        <div class="seg words" id="signal" role="group" aria-label="Lyd">
+          <button type="button" class="pick" id="signal-off">Ingen lyd</button>
+          <button type="button" class="pick" id="signal-vibrate">Vibrasjon</button>
+          <button type="button" class="pick" id="signal-sound" aria-label="Lyd. Hold i ett sekund for å velge pip eller bjelle">Lyd</button>
+          <button type="button" class="pick" id="tone-beep" hidden>Pip</button>
+          <button type="button" class="pick" id="tone-bell" hidden>Bjelle</button>
         </div>
         <p class="row-note" id="vibrate-note" hidden>Vibrasjon støttes ikke på denne enheten</p>
-      </div>
-      <div class="row" id="tone-row" hidden>
-        <span class="row-label" id="lbl-tone">Lyd</span>
-        <div class="seg words" role="group" aria-labelledby="lbl-tone">
-          <button type="button" class="pick" id="tone-beep">Pip</button>
-          <button type="button" class="pick" id="tone-bell">Bjelle</button>
-        </div>
       </div>
       <div class="row">
         <span class="row-label" id="lbl-fs">Fullskjerm<span class="row-sub" id="fs-sub" hidden>Støttes ikke i nettleseren</span></span>
@@ -612,7 +604,6 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     players: 2, time: 300, inc: 0,
     extend: false, // when a player runs out: sound an alarm and offer extra time
     extra: 60,     // seconds of extra time offered then
-    diagonal: true,
     sound: true,   // signals at all
     audio: 'both', // which signals: 'vibrate' (vibration only) or 'both' (vibration and sound)
     tone: 'bell',  // which sound: 'bell', or 'beep' (the plain tones the clock had first)
@@ -628,7 +619,6 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     // Older saves could hold seconds; the time is whole minutes now.
     if (Number.isFinite(s.time) && s.time > 0) settings.time = Math.min(Math.max(1, Math.ceil(s.time / 60)) * 60, MAX_TIME);
     if (Number.isInteger(s.inc) && s.inc >= 0 && s.inc <= MAX_INC) settings.inc = s.inc;
-    if (typeof s.diagonal === 'boolean') settings.diagonal = s.diagonal;
     if (typeof s.sound === 'boolean') settings.sound = s.sound;
     if (s.audio === 'vibrate' || s.audio === 'both') settings.audio = s.audio;
     if (s.tone === 'bell' || s.tone === 'beep') settings.tone = s.tone;
@@ -846,7 +836,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   // (In a pie the script turns the digits itself, see layoutPie.)
   function orient() {
     if (clock.dataset.layout === 'pie') return;
-    const diag = settings.diagonal && game.n === 4;
+    const diag = game.n === 4; // four players: digits turned toward the corners
     zones.forEach((z, i) => {
       let angle;
       if (diag) angle = [45, 135, -135, -45][i];
@@ -1388,15 +1378,17 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     $('extra-value').setAttribute('aria-label', el + '. Trykk for å skrive eksakt ekstra tid');
     $('extra-less').disabled = settings.extra <= EXTRAS[0];
     $('extra-more').disabled = settings.extra >= EXTRAS[EXTRAS.length - 1];
-    $('audio-row').hidden = !settings.sound;
-    $('tone-row').hidden = !settings.sound || settings.audio !== 'both';
-    $('tone-beep').setAttribute('aria-pressed', String(settings.tone === 'beep'));
-    $('tone-bell').setAttribute('aria-pressed', String(settings.tone === 'bell'));
-    $('audio-vibrate').setAttribute('aria-pressed', String(settings.audio === 'vibrate'));
-    $('audio-both').setAttribute('aria-pressed', String(settings.audio === 'both'));
-    $('vibrate-note').hidden = 'vibrate' in navigator;
-    $('diagonal').setAttribute('aria-checked', String(settings.diagonal));
-    $('sound').setAttribute('aria-checked', String(settings.sound));
+    const signal = !settings.sound ? 'off' : settings.audio === 'vibrate' ? 'vibrate' : 'sound';
+    for (const k of ['off', 'vibrate', 'sound']) {
+      $('signal-' + k).hidden = toneOpen;
+      $('signal-' + k).setAttribute('aria-pressed', String(signal === k));
+    }
+    for (const k of ['beep', 'bell']) {
+      $('tone-' + k).hidden = !toneOpen;
+      $('tone-' + k).setAttribute('aria-pressed', String(settings.tone === k));
+    }
+    $('signal').setAttribute('aria-label', toneOpen ? 'Lydtype' : 'Lyd');
+    $('vibrate-note').hidden = signal !== 'vibrate' || 'vibrate' in navigator;
     $('fullscreen').setAttribute('aria-checked', String(!!fsElement()));
     $('fullscreen').disabled = !fsSupported;
     $('fs-sub').hidden = fsSupported;
@@ -1418,8 +1410,12 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     b.textContent = 'Ny runde';
   }
 
+  // The sound selector shows its second level, beep or bell, after "Lyd" has been held.
+  let toneOpen = false;
+
   function openMenu() {
     pause();
+    toneOpen = false;
     endEdit(false);
     disarm();
     drawMenu();
@@ -1430,34 +1426,40 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     if (menu.open) menu.close();
   }
 
-  // A tap on the knob pauses and opens the menu. Held for a second while the
-  // clock runs, it only stops the clock, and the tap that follows is dropped.
+  // Holding a button down for a second, by finger, mouse, Space or Enter.
+  // ready() says whether a hold means anything right now; fire() runs when the
+  // second is up. Returns a function for the button's click handler: true when
+  // the click is only the release of a hold that fired, and should be dropped.
   const HOLD_MS = 1000;
-  let holdTimer = 0, heldToPause = false;
-  const endHold = () => {
-    clearTimeout(holdTimer);
-    holdTimer = 0;
-    $('knob').classList.remove('holding');
-  };
-  $('knob').addEventListener('pointerdown', (e) => {
-    heldToPause = false;
-    endHold();
-    if (e.button || game.status !== 'running') return;
-    $('knob').classList.add('holding');
-    holdTimer = setTimeout(() => {
-      endHold();
-      if (game.status !== 'running') return;
-      pause();
-      buzz(30);
-      heldToPause = true;
-    }, HOLD_MS);
-  });
-  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('knob').addEventListener(type, endHold);
-  $('knob').addEventListener('contextmenu', (e) => e.preventDefault());
-  $('knob').addEventListener('click', () => {
-    if (heldToPause) { heldToPause = false; return; }
-    openMenu();
-  });
+  function holdable(el, ready, fire) {
+    let timer = 0, fired = false;
+    const end = () => {
+      clearTimeout(timer);
+      timer = 0;
+      el.classList.remove('holding');
+    };
+    const begin = () => {
+      fired = false;
+      end();
+      if (!ready()) return;
+      el.classList.add('holding');
+      timer = setTimeout(() => {
+        end();
+        if (!ready()) return;
+        fired = true;
+        fire();
+      }, HOLD_MS);
+    };
+    el.addEventListener('pointerdown', (e) => { if (e.button) { fired = false; end(); } else begin(); });
+    el.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) begin(); });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'keyup', 'blur']) el.addEventListener(type, end);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    return () => { const was = fired; fired = false; return was; };
+  }
+
+  // A tap on the knob pauses and opens the menu. Held while the clock runs, it only stops the clock.
+  const knobHeld = holdable($('knob'), () => game.status === 'running', () => { pause(); buzz(30); });
+  $('knob').addEventListener('click', () => { if (!knobHeld()) openMenu(); });
   $('menu-close').addEventListener('click', closeMenu);
   $('menu-done').addEventListener('click', closeMenu);
   menu.addEventListener('click', (e) => { if (e.target === menu) closeMenu(); });
@@ -1570,12 +1572,6 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   $('time-more').addEventListener('click', () => stepList(TIMES, 'time', 1));
   $('inc-less').addEventListener('click', () => stepList(INCS, 'inc', -1));
   $('inc-more').addEventListener('click', () => stepList(INCS, 'inc', 1));
-  $('diagonal').addEventListener('click', () => {
-    settings.diagonal = !settings.diagonal;
-    saveSettings();
-    orient();
-    drawMenu();
-  });
   $('extra-less').addEventListener('click', () => stepList(EXTRAS, 'extra', -1));
   $('extra-more').addEventListener('click', () => stepList(EXTRAS, 'extra', 1));
   $('extend').addEventListener('click', () => {
@@ -1583,28 +1579,37 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     saveSettings();
     drawMenu();
   });
-  $('sound').addEventListener('click', () => {
-    settings.sound = !settings.sound;
+  // Sound: none, vibration, or sound (which vibrates too).
+  const setSignal = (k) => {
+    settings.sound = k !== 'off';
+    if (k !== 'off') settings.audio = k === 'vibrate' ? 'vibrate' : 'both';
     saveSettings();
     drawMenu();
-    if (settings.sound) { audio(); tick(); }
+    if (k !== 'off') { audio(); tick(); } // a sample of the choice
+  };
+  $('signal-off').addEventListener('click', () => setSignal('off'));
+  $('signal-vibrate').addEventListener('click', () => setSignal('vibrate'));
+  // "Lyd" held for a second swaps the selector for the choice between beep and bell.
+  // The finger is still down when the choice appears under it, so taps on the
+  // choice are ignored until shortly after the release.
+  let toneLock = false;
+  const soundHeld = holdable($('signal-sound'), () => menu.open && !toneOpen, () => {
+    toneOpen = true;
+    toneLock = true;
+    drawMenu();
+    $('tone-' + settings.tone).focus({ preventScroll: true });
   });
-  for (const mode of ['vibrate', 'both']) {
-    $('audio-' + mode).addEventListener('click', () => {
-      settings.audio = mode;
-      saveSettings();
-      drawMenu();
-      audio();
-      tick(); // a sample of the choice: a buzz, with the sound too if that was chosen
-    });
+  for (const type of ['pointerup', 'pointercancel', 'keyup']) {
+    window.addEventListener(type, () => { if (toneLock) setTimeout(() => { toneLock = false; }, 350); }, true);
   }
+  $('signal-sound').addEventListener('click', () => { if (!soundHeld()) setSignal('sound'); });
   for (const kind of ['beep', 'bell']) {
     $('tone-' + kind).addEventListener('click', () => {
+      if (toneLock) return;
       settings.tone = kind;
-      saveSettings();
-      drawMenu();
-      audio();
-      tick(); // a sample
+      toneOpen = false;
+      setSignal('sound');
+      $('signal-sound').focus({ preventScroll: true });
     });
   }
   for (const choice of ['one', 'all', 'none']) {
