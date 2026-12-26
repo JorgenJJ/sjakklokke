@@ -226,16 +226,42 @@ button { font: inherit; color: inherit; }
 }
 .knob.holding::before { animation: knob-hold 1s linear forwards; }
 @keyframes knob-hold { to { transform: scale(1); } }
-/* A player is out of time and the clock waits: the knob turns red and shows the extra time on offer. */
-.knob-add { display: none; position: relative; font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1; }
-.knob[data-alarm] { background: var(--flag); color: var(--flag-ink); border-color: transparent; animation: knob-alarm 1.2s ease-in-out infinite; }
-.knob[data-alarm] svg { display: none; }
-.knob[data-alarm] .knob-add { display: block; }
-@keyframes knob-alarm { 50% { transform: scale(1.1); } }
 @media (prefers-reduced-motion: reduce) {
   .knob.holding::before { animation: none; transform: scale(1); }
-  .knob[data-alarm] { animation: none; }
 }
+.knob[hidden] { display: none; }
+
+/* ---------- Out of time: the knob widens into a pill with two choices ---------- */
+/* It lies along a dividing line of the board, across or down, wherever it is clear of the digits. */
+.pill {
+  --sx: .5; --sy: 1; --dx: 0px; --dy: 0px;
+  position: fixed; left: 50%; top: 50%;
+  transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)));
+  display: flex; gap: 6px; padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 0 0 5px var(--board), 0 6px 18px rgba(0, 0, 0, .16);
+  animation: pill-in .18s ease-out;
+}
+.pill[hidden] { display: none; }
+.pill[data-dir="column"] { --sx: 1; --sy: .5; flex-direction: column; }
+@keyframes pill-in { from { transform: translate(-50%, -50%) scale(var(--sx), var(--sy)); } } /* grows out from where the knob was */
+.pill button {
+  width: 54px; height: 54px; padding: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink);
+  font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1;
+  cursor: pointer; touch-action: manipulation;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.pill svg { width: 26px; height: 26px; }
+.pill #pill-add, .pill button.armed { background: var(--flag); color: var(--flag-ink); }
+.pill .yes, .pill button.armed .loop { display: none; }
+.pill button.armed .yes { display: block; }
+.pill button:focus-visible { outline: 3px solid var(--live); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .pill { animation: none; } }
 .knob:focus-visible { outline: 3px solid var(--live); outline-offset: 3px; }
 .knob:active { transform: scale(.95); }
 
@@ -469,8 +495,15 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     <circle cx="16" cy="7" r="2.6"/>
     <circle cx="8" cy="17" r="2.6"/>
   </svg>
-  <span class="knob-add" id="knob-add"></span>
 </button>
+
+<div class="pill" id="pill" role="group" aria-label="Tiden er ute" hidden>
+  <button type="button" id="pill-restart" aria-label="Start på nytt">
+    <svg class="loop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4.5H15"/></svg>
+    <svg class="yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+  </button>
+  <button type="button" id="pill-add" aria-label="Ekstratid">+1</button>
+</div>
 
 <dialog id="menu" aria-labelledby="menu-title">
   <div class="sheet">
@@ -719,9 +752,8 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   }
 
   // The active player has run out. The clock stops and the alarm rings. Every
-  // field stays in view, so the players can see all the times while they decide;
-  // the knob in the middle turns red, and it, or a tap on any field, opens the
-  // question about extra time.
+  // field stays in view, so the players can see all the times while they decide.
+  // The knob in the middle widens into a pill: start again, or extra time.
   function flagFall() {
     const a = game.active;
     game.remaining[a] = 0;
@@ -743,7 +775,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
     $('overtime-who').textContent = who.charAt(0).toUpperCase() + who.slice(1) + ' er tom for tid';
     $('overtime-one').textContent = add + who;
     $('overtime-all').textContent = add + 'alle';
-    $('knob-add').textContent = '+' + min;
+    $('pill-add').textContent = '+' + min;
   }
   function askOvertime() {
     stopAlarm();
@@ -1148,15 +1180,73 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       z.el.setAttribute('aria-label', who + ', ' + note + ', ' + text + (flags ? ', tom for tid ' + flags + (flags === 1 ? ' gang' : ' ganger') : ''));
     }
     const waiting = game.status === 'alarm';
-    if (waiting !== knobAlarm) {
-      knobAlarm = waiting;
-      $('knob').toggleAttribute('data-alarm', waiting);
-      $('knob-add').textContent = waiting ? '+' + Math.round(settings.extra / 60) : '';
-      $('knob').setAttribute('aria-label', waiting ? 'Tiden er ute. Velg ekstratid' : KNOB_LABEL);
+    if (waiting !== pillShown) {
+      pillShown = waiting;
+      $('knob').hidden = waiting;
+      $('pill').hidden = !waiting;
+      disarmRestart();
+      if (waiting) { drawOvertime(); placePill(); }
     }
   }
-  const KNOB_LABEL = document.getElementById('knob').getAttribute('aria-label');
-  let knobAlarm = false;
+  let pillShown = false;
+
+  // ---------- The pill in the middle when a player is out of time ----------
+  // Two choices: start again (a second tap confirms), or extra time.
+  // It lies across or down the screen: clear of every clock first, then along
+  // a dividing line of the board, then along the short side of the screen.
+  const PILL = { long: 126, thick: 66, clear: 8, shift: 30 }; // shift: half the distance between its two buttons
+  function placePill() {
+    const W = innerWidth, H = innerHeight;
+    const boxes = [];
+    for (const z of zones) {
+      for (const el of [z.time, z.dots, z.note]) {
+        const r = el.getBoundingClientRect();
+        if (r.width && r.height) boxes.push(r);
+      }
+    }
+    // The directions, in degrees, in which dividing lines leave the middle.
+    let lines;
+    if (clock.dataset.layout === 'pie') {
+      lines = [...rays.querySelectorAll('line')].map((l) =>
+        Math.atan2(l.getAttribute('y2') - l.getAttribute('y1'), l.getAttribute('x2') - l.getAttribute('x1')) * 180 / Math.PI);
+    } else {
+      lines = game.n === 2 ? [0, 180] : [0, 90, 180, 270];
+    }
+    // Each direction three ways: centred on the middle, or grown out to one side
+    // so that one of its two buttons sits where the knob was.
+    const options = [];
+    for (const dir of ['row', 'column']) {
+      const hw = (dir === 'row' ? PILL.long : PILL.thick) / 2, hh = (dir === 'row' ? PILL.thick : PILL.long) / 2;
+      const axis = dir === 'row' ? 0 : 90;
+      const has = (deg) => lines.some((a) => { const d = (((a - deg) % 360) + 360) % 360; return Math.min(d, 360 - d) < 15; });
+      for (const shift of [0, PILL.shift, -PILL.shift]) {
+        const cx = W / 2 + (dir === 'row' ? shift : 0), cy = H / 2 + (dir === 'row' ? 0 : shift);
+        let clear = Infinity;
+        for (const r of boxes) {
+          const dx = Math.max(r.left - (cx + hw), (cx - hw) - r.right, 0);
+          const dy = Math.max(r.top - (cy + hh), (cy - hh) - r.bottom, 0);
+          clear = Math.min(clear, Math.hypot(dx, dy));
+        }
+        // Lines it lies along; one grown to a side needs a line on that side.
+        const fore = has(shift < 0 ? axis + 180 : axis), back = has(shift < 0 ? axis : axis + 180);
+        const along = shift ? (fore ? 1 + back : 0) : fore + back;
+        options.push({ dir, shift, clear, free: clear >= PILL.clear, along, short: (dir === 'row') === (W <= H) });
+      }
+    }
+    options.sort((a, b) => (b.free - a.free) || (b.along - a.along) || (!b.shift - !a.shift) || (b.short - a.short) || (b.clear - a.clear));
+    const best = options[0];
+    $('pill').dataset.dir = best.dir;
+    $('pill').style.setProperty('--dx', (best.dir === 'row' ? best.shift : 0) + 'px');
+    $('pill').style.setProperty('--dy', (best.dir === 'row' ? 0 : best.shift) + 'px');
+  }
+  window.addEventListener('resize', () => setTimeout(() => { if (pillShown) placePill(); }, 200));
+
+  let restartTimer = 0;
+  function disarmRestart() {
+    clearTimeout(restartTimer);
+    $('pill-restart').classList.remove('armed');
+    $('pill-restart').setAttribute('aria-label', 'Start på nytt');
+  }
 
   // ---------- Sound and vibration ----------
   let ac = null;
@@ -1472,8 +1562,7 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
   // A tap on the knob pauses and opens the menu. Held while the clock runs, it only stops the clock.
   const knobHeld = holdable($('knob'), () => game.status === 'running', () => { pause(); buzz(30); });
   $('knob').addEventListener('click', () => {
-    if (knobHeld()) return;
-    if (game.status === 'alarm') askOvertime(); else openMenu();
+    if (!knobHeld()) openMenu();
   });
   $('menu-close').addEventListener('click', closeMenu);
   $('menu-done').addEventListener('click', closeMenu);
@@ -1625,6 +1714,19 @@ dialog button:focus-visible { outline: 3px solid var(--live); outline-offset: 2p
       $('signal-sound').focus({ preventScroll: true });
     });
   }
+  $('pill-add').addEventListener('click', () => { disarmRestart(); askOvertime(); });
+  // Start again: the first tap arms the button, a second one within a few seconds resets the board.
+  $('pill-restart').addEventListener('click', () => {
+    const b = $('pill-restart');
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed');
+      b.setAttribute('aria-label', 'Trykk igjen for å starte på nytt');
+      restartTimer = setTimeout(disarmRestart, 3500);
+      return;
+    }
+    stopAlarm();
+    newGame();
+  });
   for (const choice of ['one', 'all', 'none']) {
     $('overtime-' + choice).addEventListener('click', () => settleOvertime(choice));
   }
